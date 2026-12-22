@@ -4,9 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ page.title }} - {{ site.title }}</title>
+  <!-- FAVICON -->
+  <link rel="icon" type="image/png" href="{{ site.baseurl }}/images/favicon.png">
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; max-width: 900px; margin: auto; padding: 20px; line-height: 1.6; color: #1e293b; }
-    .back-link { text-decoration: none; color: #2563eb; font-weight: 500; }
+    .navbar { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e2e8f0; padding-bottom: 14px; margin-bottom: 20px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #1e3a8a; font-weight: bold; font-size: 18px; }
+    .brand img { width: 38px; height: 38px; border-radius: 8px; object-fit: cover; }
+    .back-link { text-decoration: none; color: #2563eb; font-weight: 500; font-size: 14px; }
+    .back-link:hover { text-decoration: underline; }
     .meta { color: #64748b; font-size: 14px; margin-bottom: 20px; }
     .app-container { border: 2px solid #2563eb; border-radius: 10px; overflow: hidden; margin: 16px 0; background: #fff; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
     iframe { width: 100%; height: 600px; border: none; display: block; }
@@ -23,7 +29,15 @@
 </head>
 <body>
 
-  <a class="back-link" href="{{ site.baseurl }}/">← Kembali ke Beranda {{ site.title }}</a>
+  <!-- BILAH NAVIGASI BERLOGO -->
+  <div class="navbar">
+    <a class="brand" href="{{ site.baseurl }}/">
+      <img src="{{ site.baseurl }}/images/logo.png" alt="Logo {{ site.title }}" onerror="this.style.display='none'">
+      <span>{{ site.title }}</span>
+    </a>
+    <a class="back-link" href="{{ site.baseurl }}/">← Semua Aplikasi</a>
+  </div>
+
   <h1>{{ page.title }}</h1>
   <div class="meta">Kategori: <strong>{{ page.category }}</strong> | Dipublikasikan: {{ page.date | date: "%d %b %Y" }}</div>
 
@@ -36,7 +50,7 @@
     <a class="btn" href="{{ site.baseurl }}/apps/{{ page.app_file }}" target="_blank">Buka Layar Penuh ↗</a>
     <a class="btn btn-secondary" href="{{ site.baseurl }}/apps/{{ page.app_file }}" download>Unduh File HTML ⬇</a>
     <button class="btn btn-secondary" onclick="copyAppCode()">Salin Kode HTML 📋</button>
-    <button class="btn btn-wa" onclick="shareWhatsApp()">Bagikan ke WhatsApp 💬</button>
+    <button class="btn btn-wa" onclick="shareWhatsApp()">Tanya / Diskusi via WhatsApp 💬</button>
   </div>
 
   <div class="content">
@@ -80,8 +94,6 @@
       const waUrl = "https://" + "wa.me/" + phone + "?" + params.toString();
       window.open(waUrl, "_blank");
     }
-
-
   </script>
 
 </body>

@@ -1,0 +1,1866 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atlas Sejarah 3D: KH. Wasyid hingga Brigjen KH. Syam'un</title>
+
+  <!-- Tipografi Museum: Cinzel, Amiri & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,700;1,400&family=Cinzel:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Import Map Three.js ES Module v0.160.0 -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-obsidian: #060b0d;
+      --glass-bg: rgba(9, 18, 20, 0.84);
+      --glass-bg-strong: rgba(7, 15, 17, 0.95);
+      --glass-border: rgba(218, 176, 98, 0.34);
+      --glass-border-soft: rgba(255, 255, 255, 0.08);
+      --gold: #dab062;
+      --gold-bright: #f6d88b;
+      --gold-soft: rgba(218, 176, 98, 0.16);
+      --gold-glow: rgba(218, 176, 98, 0.48);
+      --emerald: #1f9d78;
+      --emerald-bright: #4ee3b2;
+      --emerald-soft: rgba(31, 157, 120, 0.22);
+      --crimson: #e05252;
+      --crimson-bright: #ff7a7a;
+      --crimson-soft: rgba(224, 82, 82, 0.22);
+      --sapphire: #3d88cc;
+      --danger: #f87171;
+      --text-main: #f5f2ea;
+      --text-muted: #9eb0ad;
+      --text-dim: #687a77;
+      --panel-width: 404px;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-obsidian);
+      background-image:
+        radial-gradient(circle at 36% 42%, rgba(16, 62, 54, 0.42) 0%, rgba(10, 20, 28, 0.94) 55%, #04080a 100%);
+      color: var(--text-main);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      cursor: grab;
+      touch-action: none;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    #canvas-container canvas { display: block; width: 100% !important; height: 100% !important; }
+
+    .vignette-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(circle at 38% 50%, transparent 44%, rgba(3, 6, 8, 0.72) 100%);
+    }
+
+    #hotspots-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 6;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .hotspot-pin {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: opacity 0.25s ease, transform 0.2s ease;
+      outline: none;
+      padding: 4px;
+    }
+    .hotspot-pin.occluded { opacity: 0.45; }
+    .hotspot-pin.hidden-by-clip { opacity: 0.1; pointer-events: none; }
+
+    .hotspot-dot {
+      position: relative;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(8, 18, 19, 0.92);
+      border: 1.8px solid var(--gold);
+      color: var(--gold-bright);
+      font-family: 'Cinzel', Georgia, serif;
+      font-weight: 700;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 14px rgba(218, 176, 98, 0.42), inset 0 0 8px rgba(31, 157, 120, 0.42);
+      transition: all 0.22s ease;
+    }
+    .hotspot-dot.wasyid {
+      border-color: var(--crimson-bright);
+      color: #ffd0d0;
+      box-shadow: 0 0 14px rgba(224, 82, 82, 0.52);
+    }
+    .hotspot-dot.syamun {
+      border-color: var(--emerald-bright);
+      color: #c8ffea;
+      box-shadow: 0 0 14px rgba(31, 157, 120, 0.52);
+    }
+    .hotspot-dot::after {
+      content: '';
+      position: absolute;
+      inset: -5px;
+      border-radius: 50%;
+      border: 1px solid rgba(246, 216, 139, 0.36);
+      animation: pinPulse 2.3s ease-out infinite;
+    }
+    @keyframes pinPulse {
+      0% { transform: scale(0.92); opacity: 0.8; }
+      100% { transform: scale(1.48); opacity: 0; }
+    }
+
+    .hotspot-pin:hover .hotspot-dot,
+    .hotspot-pin.active .hotspot-dot {
+      background: var(--gold);
+      color: #071211;
+      transform: scale(1.16);
+      box-shadow: 0 0 22px var(--gold-glow);
+    }
+    .hotspot-pin.quiz-correct .hotspot-dot {
+      background: var(--emerald-bright);
+      border-color: var(--emerald-bright);
+      color: #051410;
+    }
+    .hotspot-pin.quiz-wrong .hotspot-dot {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #190808;
+    }
+
+    .hotspot-label {
+      background: rgba(7, 17, 18, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--glass-border);
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      opacity: 0;
+      transform: translateX(-6px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+    }
+    .hotspot-pin:hover .hotspot-label,
+    .hotspot-pin.active .hotspot-label {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    body.quiz-mode .hotspot-label { display: none !important; }
+
+    /* Tooltip Pin Aktif */
+    #hotspot-tooltip {
+      position: fixed;
+      left: 20px;
+      bottom: 88px;
+      z-index: 12;
+      width: min(350px, calc(100vw - 40px));
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62);
+      opacity: 0;
+      transform: translateY(14px);
+      pointer-events: none;
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #hotspot-tooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .tooltip-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+    .tooltip-badge { font-size: 10.5px; font-weight: 700; color: var(--gold); letter-spacing: 0.06em; text-transform: uppercase; }
+    .tooltip-actions { display: flex; align-items: center; gap: 4px; }
+    .tooltip-speak-btn {
+      background: rgba(31, 157, 120, 0.2);
+      border: 1px solid rgba(78, 227, 178, 0.48);
+      color: #a4f5da;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      cursor: pointer;
+    }
+    .tooltip-speak-btn:hover { background: rgba(31, 157, 120, 0.4); color: #fff; }
+    .tooltip-close { background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 19px; line-height: 1; padding: 2px 6px; }
+    .tooltip-close:hover { color: var(--text-main); }
+    .tooltip-title { font-family: 'Cinzel', Georgia, serif; font-size: 15.5px; font-weight: 700; color: var(--text-main); }
+    .tooltip-sub { font-size: 11.5px; font-style: italic; color: var(--emerald-bright); margin-bottom: 7px; }
+    .tooltip-desc { font-size: 12.5px; line-height: 1.56; color: #dce4e2; }
+
+    /* Header Museum Kiri Atas */
+    .museum-header {
+      position: fixed;
+      top: 16px;
+      left: 20px;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      max-width: calc(100vw - var(--panel-width) - 52px);
+      pointer-events: none;
+    }
+    .brand-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; pointer-events: auto; }
+    .brand-block {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-md);
+      padding: 8px 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+    .brand-crest {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(224, 82, 82, 0.35), rgba(31, 157, 120, 0.4));
+      border: 1px solid rgba(218, 176, 98, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--gold-bright);
+      flex-shrink: 0;
+    }
+    .brand-title { font-family: 'Cinzel', Georgia, serif; font-size: 14px; font-weight: 700; letter-spacing: 0.06em; color: var(--text-main); line-height: 1.15; }
+    .brand-subtitle { font-size: 10.5px; color: var(--gold); letter-spacing: 0.03em; margin-top: 2px; }
+
+    .hdr-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      font-family: inherit;
+      font-size: 11.2px;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    .chrono-play-btn { background: var(--emerald-soft); border: 1px solid rgba(78, 227, 178, 0.5); color: #c5fce8; }
+    .chrono-play-btn:hover { background: rgba(31, 157, 120, 0.42); border-color: var(--gold); }
+    .chrono-play-btn.playing {
+      background: linear-gradient(135deg, rgba(218, 176, 98, 0.34), rgba(31, 157, 120, 0.42));
+      border-color: var(--gold-bright);
+      color: var(--gold-bright);
+      box-shadow: 0 0 18px rgba(218, 176, 98, 0.3);
+    }
+    .bridge-btn {
+      background: linear-gradient(135deg, rgba(218, 176, 98, 0.28), rgba(61, 136, 204, 0.26));
+      border: 1px solid rgba(246, 216, 139, 0.68);
+      color: var(--gold-bright);
+      box-shadow: 0 0 16px rgba(218, 176, 98, 0.22);
+    }
+    .bridge-btn:hover {
+      background: linear-gradient(135deg, rgba(218, 176, 98, 0.48), rgba(31, 157, 120, 0.35));
+      color: #fff;
+      transform: translateY(-1px);
+    }
+    .audio-ctrl-btn { background: rgba(9, 18, 20, 0.85); border: 1px solid var(--glass-border); color: var(--text-muted); }
+    .audio-ctrl-btn:hover { color: var(--text-main); border-color: var(--gold); }
+    .audio-ctrl-btn.active { background: var(--gold-soft); border-color: var(--gold-bright); color: var(--gold-bright); }
+    .audio-ctrl-btn.speaking { background: var(--emerald-soft); border-color: var(--emerald-bright); color: #b8fce4; animation: speakPulse 1.6s ease-in-out infinite; }
+    @keyframes speakPulse {
+      0%, 100% { box-shadow: 0 0 10px rgba(78, 227, 178, 0.28); }
+      50% { box-shadow: 0 0 22px rgba(78, 227, 178, 0.62); }
+    }
+
+    /* Strip Navigasi 6 Fase */
+    .phase-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 2px 2px 6px;
+      pointer-events: auto;
+      scrollbar-width: none;
+    }
+    .phase-strip::-webkit-scrollbar { display: none; }
+    .phase-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(9, 18, 20, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border-soft);
+      border-radius: 999px;
+      padding: 6px 12px;
+      color: var(--text-muted);
+      font-size: 11.2px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    .phase-chip:hover { border-color: rgba(218, 176, 98, 0.52); color: var(--text-main); transform: translateY(-1px); }
+    .phase-chip.active {
+      background: linear-gradient(135deg, rgba(224, 82, 82, 0.34), rgba(218, 176, 98, 0.24));
+      border-color: var(--gold);
+      color: var(--text-main);
+      box-shadow: 0 0 18px rgba(218, 176, 98, 0.26);
+    }
+    .phase-chip.syamun-era.active {
+      background: linear-gradient(135deg, rgba(31, 157, 120, 0.44), rgba(218, 176, 98, 0.24));
+    }
+    .chip-num { font-family: 'Cinzel', Georgia, serif; font-size: 11px; font-weight: 700; color: var(--gold); }
+    .chip-year { font-size: 9.5px; padding: 1px 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); color: var(--emerald-bright); font-weight: 700; }
+    .phase-chip.active .chip-year { background: rgba(218, 176, 98, 0.25); color: var(--gold-bright); }
+
+    /* Legenda Wilayah */
+    .map-legend {
+      position: fixed;
+      left: 20px;
+      top: 138px;
+      z-index: 12;
+      background: rgba(7, 16, 18, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(218, 176, 98, 0.24);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 270px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+    .legend-title { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gold); font-weight: 700; }
+    .legend-item { display: flex; align-items: center; gap: 7px; font-size: 10.5px; color: #dbe4e2; }
+    .legend-swatch { width: 11px; height: 11px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.28); flex-shrink: 0; }
+
+    .controls-hint {
+      position: fixed;
+      left: 20px;
+      bottom: 24px;
+      z-index: 10;
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .capital-trail-badge {
+      position: fixed;
+      left: 20px;
+      bottom: 46px;
+      z-index: 10;
+      font-size: 10px;
+      color: var(--gold-bright);
+      background: rgba(7, 16, 18, 0.78);
+      border: 1px solid rgba(218, 176, 98, 0.28);
+      border-radius: 999px;
+      padding: 3px 10px;
+      pointer-events: none;
+      letter-spacing: 0.02em;
+    }
+
+    /* Toolbar Kontrol 3D di Bawah */
+    .toolbar-dock {
+      position: fixed;
+      bottom: 18px;
+      left: calc((100vw - var(--panel-width)) / 2);
+      transform: translateX(-50%);
+      z-index: 16;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      padding: 6px 10px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62);
+      max-width: calc(100vw - var(--panel-width) - 36px);
+    }
+    .tool-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 7px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    .tool-btn:hover { color: var(--text-main); background: rgba(255, 255, 255, 0.06); }
+    .tool-btn.active { background: var(--gold-soft); border-color: rgba(218, 176, 98, 0.62); color: var(--gold-bright); }
+    .tool-btn.active-emerald { background: var(--emerald-soft); border-color: rgba(78, 227, 178, 0.6); color: #a8f7db; }
+    .tool-divider { width: 1px; height: 22px; background: rgba(255, 255, 255, 0.12); flex-shrink: 0; }
+    .clip-slider-wrap { display: none; align-items: center; gap: 6px; padding: 0 5px; }
+    .clip-slider-wrap.visible { display: flex; }
+    .clip-slider-wrap input[type="range"] { -webkit-appearance: none; appearance: none; width: 78px; height: 4px; background: rgba(255, 255, 255, 0.16); border-radius: 99px; outline: none; }
+    .clip-slider-wrap input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--gold); cursor: pointer; }
+    .clip-val { font-size: 10px; color: var(--gold); font-weight: 700; min-width: 28px; text-align: right; }
+
+    /* Panel Edukasi Kanan */
+    .info-panel {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      bottom: 16px;
+      width: var(--panel-width);
+      z-index: 20;
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .panel-mobile-toggle {
+      display: none;
+      position: fixed;
+      top: 16px;
+      right: 14px;
+      z-index: 25;
+      background: var(--glass-bg-strong);
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .panel-header {
+      padding: 15px 19px 12px;
+      border-bottom: 1px solid var(--glass-border-soft);
+      background: linear-gradient(180deg, rgba(31, 157, 120, 0.14) 0%, rgba(218, 176, 98, 0.04) 65%, transparent 100%);
+    }
+    .meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .phase-badge {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(218, 176, 98, 0.55);
+      background: rgba(31, 157, 120, 0.25);
+      color: var(--gold-bright);
+    }
+    .status-badge { font-size: 10.5px; color: var(--emerald-bright); font-weight: 600; }
+    .phase-name { font-family: 'Cinzel', Georgia, serif; font-size: 16.5px; font-weight: 700; letter-spacing: 0.02em; color: var(--text-main); line-height: 1.25; }
+    .phase-period { font-size: 12.2px; color: var(--gold); font-weight: 600; margin-top: 3px; margin-bottom: 10px; }
+
+    .timeline-box { background: rgba(0, 0, 0, 0.34); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: var(--radius-sm); padding: 8px 10px; margin-bottom: 9px; }
+    .timeline-top { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-muted); margin-bottom: 6px; }
+    .timeline-top strong { color: var(--gold); }
+    .timeline-track { position: relative; height: 6px; border-radius: 99px; background: linear-gradient(90deg, #e05252 0%, #c73e3e 36%, #dab062 46%, #1f9d78 60%, #4ee3b2 100%); }
+    .timeline-span { position: absolute; top: 0; bottom: 0; min-width: 8px; background: rgba(255, 255, 255, 0.85); border-radius: 99px; box-shadow: 0 0 10px var(--gold-glow); transition: left 0.4s ease, width 0.4s ease; }
+    .timeline-labels { display: flex; justify-content: space-between; font-size: 9px; color: var(--text-dim); margin-top: 5px; }
+
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat-card { background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: var(--radius-sm); padding: 7px 9px; }
+    .stat-label { font-size: 9px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-value { font-size: 11.4px; font-weight: 700; color: var(--text-main); margin-top: 2px; line-height: 1.25; }
+
+    .panel-tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--glass-border-soft); background: rgba(0, 0, 0, 0.25); }
+    .tab-btn { background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--text-muted); font-family: inherit; font-size: 10.5px; font-weight: 600; padding: 11px 4px; cursor: pointer; transition: all 0.2s ease; }
+    .tab-btn:hover { color: var(--text-main); }
+    .tab-btn.active { color: var(--gold-bright); border-bottom-color: var(--gold); background: rgba(218, 176, 98, 0.08); }
+
+    .panel-body { flex: 1; overflow-y: auto; padding: 14px 18px 20px; scrollbar-width: thin; scrollbar-color: rgba(218, 176, 98, 0.35) transparent; }
+    .tab-pane { display: none; animation: fadeIn 0.25s ease; }
+    .tab-pane.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    .figures-title { font-family: 'Cinzel', Georgia, serif; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); margin-bottom: 7px; }
+    .figures-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 13px; }
+    .figure-chip {
+      display: inline-flex;
+      flex-direction: column;
+      background: rgba(31, 157, 120, 0.14);
+      border: 1px solid rgba(218, 176, 98, 0.34);
+      border-radius: var(--radius-sm);
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+    .figure-chip small { font-size: 9.5px; font-weight: 500; color: var(--gold); margin-top: 1px; }
+
+    /* Lencana Pahlawan Nasional */
+    .hero-badge-card {
+      background: linear-gradient(135deg, rgba(218, 176, 98, 0.14), rgba(16, 40, 38, 0.72));
+      border: 1px solid rgba(246, 216, 139, 0.52);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+      margin-bottom: 11px;
+      position: relative;
+    }
+    .hero-badge-ribbon {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 9.8px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #161105;
+      background: linear-gradient(90deg, #f6d88b, #dab062);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 7px;
+    }
+    .hero-badge-name { font-family: 'Cinzel', Georgia, serif; font-size: 14.5px; font-weight: 700; color: var(--text-main); }
+    .hero-badge-sub { font-size: 11px; color: var(--emerald-bright); font-weight: 600; margin-bottom: 6px; }
+    .hero-badge-desc { font-size: 11.7px; line-height: 1.52; color: #dbe4e2; }
+
+    .panel-civ-teaser {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(135deg, rgba(218, 176, 98, 0.14), rgba(61, 136, 204, 0.18));
+      border: 1px solid rgba(218, 176, 98, 0.42);
+      border-radius: var(--radius-md);
+      padding: 9px 11px;
+      margin-bottom: 13px;
+      cursor: pointer;
+      width: 100%;
+      text-align: left;
+      font-family: inherit;
+      color: var(--text-main);
+    }
+    .civ-teaser-text strong { display: block; font-size: 11.5px; color: var(--gold-bright); }
+    .civ-teaser-text span { font-size: 10.5px; color: #d6e4e0; }
+
+    .structure-item {
+      display: flex;
+      gap: 11px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      margin-bottom: 9px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .structure-item:hover { border-color: rgba(218, 176, 98, 0.45); background: rgba(218, 176, 98, 0.06); }
+    .structure-item.active { border-color: var(--gold); background: rgba(218, 176, 98, 0.12); }
+    .struct-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(218, 176, 98, 0.16);
+      border: 1px solid var(--gold);
+      color: var(--gold-bright);
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .structure-item.active .struct-num { background: var(--gold); color: #071211; }
+    .struct-name { font-size: 12.5px; font-weight: 700; color: var(--text-main); }
+    .struct-sub { font-size: 10.5px; font-style: italic; color: var(--emerald-bright); margin-bottom: 4px; }
+    .struct-desc { font-size: 11.7px; line-height: 1.5; color: #cfd8d6; }
+
+    .narrate-story-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(31, 157, 120, 0.12);
+      border: 1px solid rgba(78, 227, 178, 0.32);
+      border-radius: var(--radius-sm);
+      padding: 8px 11px;
+      margin-bottom: 13px;
+    }
+    .narrate-story-text { font-size: 11px; color: #c7f0e2; line-height: 1.35; }
+    .narrate-story-btn {
+      flex-shrink: 0;
+      background: rgba(31, 157, 120, 0.25);
+      border: 1px solid rgba(78, 227, 178, 0.55);
+      color: #e8fff7;
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .info-section { margin-bottom: 14px; }
+    .info-section h4 { font-family: 'Cinzel', Georgia, serif; font-size: 11.5px; letter-spacing: 0.06em; color: var(--gold); text-transform: uppercase; margin-bottom: 6px; }
+    .info-section p { font-size: 12.2px; line-height: 1.6; color: #d6dedc; }
+    .highlight-box {
+      background: linear-gradient(135deg, rgba(218, 176, 98, 0.13), rgba(9, 18, 20, 0.72));
+      border: 1px solid rgba(218, 176, 98, 0.36);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+      margin-top: 12px;
+    }
+    .highlight-box-title { font-size: 11px; font-weight: 700; color: var(--gold-bright); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 5px; }
+    .highlight-box p { font-size: 11.8px; line-height: 1.55; color: #eee8d8; }
+
+    /* Kuis Peta 3D */
+    .quiz-score-bar { display: flex; justify-content: space-between; align-items: center; background: rgba(0, 0, 0, 0.34); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: var(--radius-sm); padding: 9px 12px; margin-bottom: 13px; font-size: 12px; }
+    .quiz-card { background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(218, 176, 98, 0.3); border-radius: var(--radius-md); padding: 14px; margin-bottom: 12px; }
+    .quiz-progress { font-size: 10.5px; font-weight: 700; color: var(--emerald-bright); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+    .quiz-question { font-size: 13px; line-height: 1.55; font-weight: 600; color: var(--text-main); margin-bottom: 10px; }
+    .quiz-hint { font-size: 11px; color: var(--gold-bright); background: rgba(218, 176, 98, 0.11); border-radius: 8px; padding: 7px 10px; }
+    .quiz-feedback { border-radius: var(--radius-sm); padding: 11px 12px; font-size: 11.8px; line-height: 1.5; margin-bottom: 12px; display: none; }
+    .quiz-feedback.correct { display: block; background: rgba(78, 227, 178, 0.12); border: 1px solid rgba(78, 227, 178, 0.45); color: #d8fdf0; }
+    .quiz-feedback.wrong { display: block; background: rgba(248, 113, 113, 0.12); border: 1px solid rgba(248, 113, 113, 0.45); color: #fee2e2; }
+    .quiz-btn { width: 100%; padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--gold); background: linear-gradient(135deg, rgba(218, 176, 98, 0.28), rgba(31, 157, 120, 0.24)); color: var(--text-main); font-family: inherit; font-size: 12.2px; font-weight: 700; cursor: pointer; }
+    .quiz-btn:hover { background: var(--gold); color: #071211; }
+
+    .phase-nav-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 11px 16px; border-top: 1px solid var(--glass-border-soft); background: rgba(0, 0, 0, 0.3); }
+    .phase-nav-btn { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--glass-border); color: var(--text-main); font-family: inherit; font-size: 11px; font-weight: 600; padding: 8px 10px; border-radius: var(--radius-sm); cursor: pointer; }
+    .phase-nav-btn:hover:not(:disabled) { background: var(--gold-soft); border-color: var(--gold-bright); color: var(--gold-bright); }
+    .phase-nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* Modal Jembatan Sejarah (Makkah & Al-Azhar Kairo) */
+    #bridge-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(3, 8, 9, 0.8);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+    #bridge-modal-backdrop.visible { opacity: 1; pointer-events: auto; }
+    .civ-modal {
+      width: min(650px, 100%);
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
+      background: linear-gradient(160deg, rgba(10, 24, 26, 0.96), rgba(7, 13, 18, 0.98));
+      border: 1px solid rgba(218, 176, 98, 0.56);
+      border-radius: 22px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.8);
+    }
+    .civ-modal-top { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+    .civ-modal-kicker { font-family: 'Cinzel', Georgia, serif; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; color: var(--gold-bright); text-transform: uppercase; }
+    .civ-close-btn { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); color: var(--text-main); width: 32px; height: 32px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+    .civ-modal-hero { display: grid; grid-template-columns: 145px 1fr; gap: 18px; align-items: center; padding: 18px 22px; background: radial-gradient(circle at 20% 50%, rgba(31, 157, 120, 0.2), transparent 70%); }
+    .civ-art-box { width: 145px; height: 145px; border-radius: 18px; background: linear-gradient(145deg, rgba(16, 44, 42, 0.85), rgba(8, 17, 22, 0.9)); border: 1px solid rgba(218, 176, 98, 0.45); display: flex; align-items: center; justify-content: center; }
+    .civ-title { font-family: 'Cinzel', Georgia, serif; font-size: 19px; font-weight: 700; color: var(--text-main); line-height: 1.25; margin-bottom: 6px; }
+    .civ-arabic { font-family: 'Amiri', Georgia, serif; font-size: 18px; color: var(--gold-bright); margin-bottom: 8px; }
+    .civ-meta-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .civ-tag { font-size: 10.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: rgba(31, 157, 120, 0.22); border: 1px solid rgba(78, 227, 178, 0.4); color: #c2fce7; }
+    .civ-modal-body { padding: 4px 22px 18px; }
+    .civ-modal-body p { font-size: 13px; line-height: 1.66; color: #dce4e2; margin-bottom: 12px; }
+    .civ-impact-box { background: rgba(218, 176, 98, 0.1); border: 1px solid rgba(218, 176, 98, 0.36); border-radius: 12px; padding: 12px 14px; }
+    .civ-impact-box strong { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gold-bright); margin-bottom: 4px; }
+    .civ-impact-box p { margin-bottom: 0; font-size: 12.4px; color: #f2ecdc; }
+    .civ-modal-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 22px; border-top: 1px solid rgba(255, 255, 255, 0.08); background: rgba(0, 0, 0, 0.28); flex-wrap: wrap; }
+    .civ-foot-btn { background: rgba(255, 255, 255, 0.05); border: 1px solid var(--glass-border); color: var(--text-main); font-family: inherit; font-size: 11.5px; font-weight: 700; padding: 8px 13px; border-radius: 999px; cursor: pointer; }
+    .civ-foot-btn.speak { background: rgba(31, 157, 120, 0.24); border-color: rgba(78, 227, 178, 0.55); color: #b9fce5; }
+
+    #audio-toast {
+      position: fixed;
+      left: 50%;
+      top: 18px;
+      transform: translate(-50%, -18px);
+      z-index: 60;
+      background: var(--glass-bg-strong);
+      border: 1px solid var(--gold);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.28s ease;
+    }
+    #audio-toast.visible { opacity: 1; transform: translate(-50%, 0); }
+
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(5, 11, 13, 0.88);
+      backdrop-filter: blur(12px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+    #loading-overlay.visible { opacity: 1; pointer-events: auto; }
+    .loader-ring { width: 52px; height: 52px; border-radius: 50%; border: 2px solid rgba(218, 176, 98, 0.16); border-top-color: var(--gold); animation: spin 0.9s linear infinite; margin-bottom: 14px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loader-text { font-family: 'Cinzel', Georgia, serif; font-size: 14px; letter-spacing: 0.08em; color: var(--gold-bright); text-align: center; }
+    .loader-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; text-align: center; padding: 0 20px; }
+
+    @media (max-width: 1024px) {
+      :root { --panel-width: 0px; }
+      .museum-header { max-width: calc(100vw - 122px); left: 12px; top: 12px; }
+      .map-legend, .capital-trail-badge, .controls-hint { display: none; }
+      .panel-mobile-toggle { display: inline-flex; align-items: center; gap: 6px; }
+      .info-panel { width: min(368px, calc(100vw - 24px)); top: 62px; right: 12px; bottom: 76px; transform: translateX(calc(100% + 28px)); }
+      .info-panel.open { transform: translateX(0); }
+      .toolbar-dock { left: 50%; bottom: 12px; max-width: calc(100vw - 20px); overflow-x: auto; }
+      #hotspot-tooltip { left: 12px; bottom: 72px; }
+      .civ-modal-hero { grid-template-columns: 1fr; text-align: center; justify-items: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+  <div class="vignette-overlay"></div>
+  <div id="hotspots-layer"></div>
+
+  <!-- Header & Navigasi 6 Fase -->
+  <header class="museum-header">
+    <div class="brand-row">
+      <div class="brand-block">
+        <div class="brand-crest" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <rect x="5" y="5" width="14" height="14" rx="1"/>
+            <rect x="5" y="5" width="14" height="14" rx="1" transform="rotate(45 12 12)"/>
+            <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">ESTAFET PERJUANGAN BANTEN 3D</div>
+          <div class="brand-subtitle">6 Fase Sejarah · KH. Wasyid hingga Brigjen KH. Syam'un (1884–1949)</div>
+        </div>
+      </div>
+
+      <button class="hdr-btn chrono-play-btn" id="btn-autoplay" type="button" title="Putar 6 fase secara otomatis">
+        ▶ Putar Kronologi
+      </button>
+      <button class="hdr-btn bridge-btn" id="btn-bridge" type="button" title="Buka Jembatan Sejarah: Makkah & Al-Azhar Kairo">
+        🌍 Jembatan Makkah–Kairo
+      </button>
+      <button class="hdr-btn audio-ctrl-btn" id="btn-audio" type="button" title="Aktifkan/Matikan Efek Suara Museum (Offline)">
+        🔇 Suara
+      </button>
+      <button class="hdr-btn audio-ctrl-btn" id="btn-narrate" type="button" title="Bacakan Ringkasan Fase Ini (Narator Offline)">
+        🎙️ Narator
+      </button>
+    </div>
+
+    <nav class="phase-strip" id="phase-strip" aria-label="Pilih 6 Fase Estafet Perjuangan"></nav>
+  </header>
+
+  <div class="map-legend" id="map-legend" aria-label="Legenda Peta"></div>
+
+  <button class="panel-mobile-toggle" id="mobile-panel-btn" type="button">
+    📜 Info Fase
+  </button>
+
+  <div id="hotspot-tooltip" role="status" aria-live="polite">
+    <div class="tooltip-head">
+      <div class="tooltip-badge" id="tooltip-badge">PIN #1</div>
+      <div class="tooltip-actions">
+        <button class="tooltip-speak-btn" id="tooltip-speak-btn" type="button">🔊 Baca</button>
+        <button class="tooltip-close" id="tooltip-close" type="button">&times;</button>
+      </div>
+    </div>
+    <div class="tooltip-title" id="tooltip-title">-</div>
+    <div class="tooltip-sub" id="tooltip-sub">-</div>
+    <div class="tooltip-desc" id="tooltip-desc">-</div>
+  </div>
+
+  <div class="capital-trail-badge" id="capital-trail-badge">
+    ⚔️ Rute Merah: KH. Wasyid (1888) · 🛡️ Rute Hijau: KH. Syam'un (1945–1949)
+  </div>
+
+  <div class="controls-hint">
+    <span>🖱️ Drag: Putar</span>
+    <span>·</span>
+    <span>Scroll: Zoom</span>
+    <span>·</span>
+    <span>Klik Pin: Zoom Lokasi</span>
+  </div>
+
+  <div class="toolbar-dock" role="toolbar" aria-label="Kontrol 3D Peta Banten">
+    <button class="tool-btn" id="btn-clip" type="button">🔪 Stratigrafi</button>
+    <div class="clip-slider-wrap" id="clip-slider-wrap">
+      <input type="range" id="clip-slider" min="-3.3" max="3.3" step="0.02" value="0.2" />
+      <span class="clip-val" id="clip-val">53%</span>
+    </div>
+    <div class="tool-divider"></div>
+    <button class="tool-btn active" id="btn-trail" type="button">✨ Jalur Gerilya</button>
+    <button class="tool-btn" id="btn-wire" type="button">🕸️ Wireframe</button>
+    <button class="tool-btn active" id="btn-rotate" type="button">🔄 Auto-Rotate</button>
+    <div class="tool-divider"></div>
+    <button class="tool-btn" id="btn-reset" type="button">🎯 Reset</button>
+  </div>
+
+  <!-- Panel Edukasi Kanan -->
+  <aside class="info-panel" id="info-panel">
+    <div class="panel-header">
+      <div class="meta-row">
+        <span class="phase-badge" id="ui-phase-badge">FASE I</span>
+        <span class="status-badge" id="ui-status-badge">Konsolidasi</span>
+      </div>
+      <h1 class="phase-name" id="ui-phase-name">Akar Perlawanan &amp; Konsolidasi Ulama</h1>
+      <div class="phase-period" id="ui-phase-period">1884 – 1887</div>
+
+      <div class="timeline-box">
+        <div class="timeline-top">
+          <span>Linimasa Estafet Perjuangan</span>
+          <strong id="ui-span-label">3 Tahun</strong>
+        </div>
+        <div class="timeline-track">
+          <div class="timeline-span" id="timeline-span" style="left: 0%; width: 10%;"></div>
+        </div>
+        <div class="timeline-labels">
+          <span>1884</span>
+          <span>1888</span>
+          <span>1916</span>
+          <span>1942</span>
+          <span>1949</span>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Lokasi Utama</div>
+          <div class="stat-value" id="ui-capital">Beji &amp; Delingseng</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Tokoh Sentral</div>
+          <div class="stat-value" id="ui-area">KH. Wasyid</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-tabs">
+      <button class="tab-btn active" data-tab="locations" type="button">Peta</button>
+      <button class="tab-btn" data-tab="story" type="button">Narasi</button>
+      <button class="tab-btn" data-tab="heroes" type="button">Pahlawan</button>
+      <button class="tab-btn" data-tab="quiz" type="button">Kuis 3D</button>
+    </div>
+
+    <div class="panel-body">
+      <div class="tab-pane active" id="tab-locations"></div>
+      <div class="tab-pane" id="tab-story"></div>
+      <div class="tab-pane" id="tab-heroes"></div>
+      <div class="tab-pane" id="tab-quiz">
+        <div class="quiz-score-bar">
+          <span>Skor: <strong id="quiz-score">0</strong></span>
+          <span>Benar: <strong id="quiz-correct" style="color:var(--emerald-bright)">0</strong></span>
+          <span>Salah: <strong id="quiz-wrong" style="color:var(--danger)">0</strong></span>
+        </div>
+        <div class="quiz-card">
+          <div class="quiz-progress" id="quiz-progress">SOAL 1 DARI 3</div>
+          <div class="quiz-question" id="quiz-question">Memuat pertanyaan...</div>
+          <div class="quiz-hint">💡 Putar peta lalu klik langsung <strong>pin bernomor</strong> di lokasi 3D yang tepat!</div>
+        </div>
+        <div class="quiz-feedback" id="quiz-feedback"></div>
+        <button class="quiz-btn" id="quiz-next-btn" type="button" style="display:none;">Soal Berikutnya →</button>
+      </div>
+    </div>
+
+    <div class="phase-nav-row">
+      <button class="phase-nav-btn" id="btn-prev-phase" type="button">← Fase Sebelumnya</button>
+      <button class="phase-nav-btn" id="btn-next-phase" type="button">Fase Berikutnya →</button>
+    </div>
+  </aside>
+
+  <!-- Modal Jembatan Sejarah: Makkah & Al-Azhar Kairo -->
+  <div id="bridge-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="civ-modal">
+      <div class="civ-modal-top">
+        <span class="civ-modal-kicker">TITIK "JEMBATAN SEJARAH" · BANTEN → MAKKAH → KAIRO → CILEGON</span>
+        <button class="civ-close-btn" id="bridge-close-btn" type="button">&times;</button>
+      </div>
+      <div class="civ-modal-hero">
+        <div class="civ-art-box">
+          <svg width="110" height="110" viewBox="0 0 110 110" fill="none">
+            <circle cx="55" cy="55" r="42" stroke="#dab062" stroke-width="1.5" stroke-dasharray="4 4"/>
+            <path d="M18 72 Q55 24 92 72" stroke="#4ee3b2" stroke-width="2.5" fill="none"/>
+            <circle cx="24" cy="68" r="5" fill="#e05252"/>
+            <circle cx="55" cy="40" r="6" fill="#f6d88b"/>
+            <circle cx="86" cy="68" r="5" fill="#4ee3b2"/>
+            <text x="24" y="86" fill="#ffd0d0" font-size="9" text-anchor="middle" font-family="Plus Jakarta Sans">1888</text>
+            <text x="55" y="26" fill="#f6d88b" font-size="9" text-anchor="middle" font-family="Plus Jakarta Sans">Makkah</text>
+            <text x="86" y="86" fill="#a8f7db" font-size="9" text-anchor="middle" font-family="Plus Jakarta Sans">1916</text>
+          </svg>
+        </div>
+        <div>
+          <h2 class="civ-title">Pelarian Keluarga yang Melahirkan Al-Khairiyah</h2>
+          <div class="civ-arabic">من جهاد السيف إلى جهاد العلم</div>
+          <div class="civ-meta-tags">
+            <span class="civ-tag">Siti Hajar (Putri KH. Wasyid)</span>
+            <span class="civ-tag">Masjidil Haram</span>
+            <span class="civ-tag">Al-Azhar Kairo</span>
+          </div>
+        </div>
+      </div>
+      <div class="civ-modal-body">
+        <p>Pasca gugurnya <strong>KH. Wasyid</strong> pada 30 Juli 1888 di Sumur, keluarga besar beliau dikejar oleh pasukan kolonial Belanda. Dalam kondisi genting tersebut, putri beliau—<strong>Siti Hajar</strong> (ibu dari KH. Syam'un)—diselamatkan berlayar ke Makkah.</p>
+        <p>Siapa sangka, pengasingan ini justru menjadi <em>jembatan emas sejarah</em>. Putra beliau, <strong>KH. Syam'un</strong>, tumbuh dan menuntut ilmu di pusat keilmuan Islam dunia: <strong>Masjidil Haram (Makkah)</strong> serta <strong>Universitas Al-Azhar (Kairo, Mesir)</strong>.</p>
+        <div class="civ-impact-box">
+          <strong>🌟 Estafet Perjuangan: Dari Senjata ke Pendidikan &amp; Militer</strong>
+          <p>Sekembalinya ke Citangkil, Cilegon, KH. Syam'un mendirikan <strong>Al-Khairiyah (1916)</strong> yang dimodernisasi menjadi madrasah klasikal (1925), lalu menjadi Komandan PETA dan Panglima Brigade Tirtayasa untuk merebut serta mempertahankan kemerdekaan Indonesia.</p>
+        </div>
+      </div>
+      <div class="civ-modal-footer">
+        <button class="civ-foot-btn speak" id="bridge-speak-btn" type="button">🔊 Bacakan Jembatan Sejarah</button>
+        <button class="civ-foot-btn" id="bridge-close-foot" type="button">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="loading-overlay" class="visible">
+    <div class="loader-ring"></div>
+    <div class="loader-text" id="loader-title">MEMETAKAN BANTEN 3D...</div>
+    <div class="loader-sub">Menyusun relief Banten Barat, Selat Sunda &amp; jalur gerilya</div>
+  </div>
+
+  <div id="audio-toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    /* -----------------------------------------------------------
+       1. KOORDINAT PETA BANTEN BARAT & SELAT SUNDA
+       ----------------------------------------------------------- */
+    const LON_MIN = 105.45;
+    const LON_MAX = 106.35;
+    const LAT_MIN = -6.82;
+    const LAT_MAX = -5.92;
+
+    const MAP_W = 6.4;
+    const MAP_D = 3.54;
+    const CW = 2048;
+    const CH = 1134;
+    const BASE_Y = -0.35;
+
+    const DEFAULT_CAM_POS = new THREE.Vector3(-0.15, 5.15, 6.2);
+    const DEFAULT_TARGET = new THREE.Vector3(0.0, BASE_Y, 0.05);
+
+    function lonLatToUV(lon, lat) {
+      const u = (lon - LON_MIN) / (LON_MAX - LON_MIN);
+      const v = 1 - (lat - LAT_MIN) / (LAT_MAX - LAT_MIN);
+      return { u, v };
+    }
+    function lonLatToCanvas(lon, lat) {
+      const { u, v } = lonLatToUV(lon, lat);
+      return [u * CW, v * CH];
+    }
+    function lonLatToWorld(lon, lat, yOffset = 0) {
+      const { u, v } = lonLatToUV(lon, lat);
+      return new THREE.Vector3((u - 0.5) * MAP_W, BASE_Y + yOffset, (v - 0.5) * MAP_D);
+    }
+
+    /* -----------------------------------------------------------
+       2. DATA 6 FASE ESTAFET PERJUANGAN
+       ----------------------------------------------------------- */
+    const WASYID_ROUTE = [
+      { key: 'beji', name: 'Beji & Delingseng', lon: 105.97, lat: -6.02 },
+      { key: 'cilegon', name: 'Alun-Alun Cilegon', lon: 106.05, lat: -6.00 },
+      { key: 'toyomerto', name: 'Toyomerto', lon: 106.10, lat: -6.03 },
+      { key: 'sumur', name: 'Sumur (Pandeglang)', lon: 105.59, lat: -6.68 }
+    ];
+
+    const SYAMUN_ROUTE = [
+      { key: 'citangkil', name: 'Citangkil', lon: 106.03, lat: -6.01 },
+      { key: 'serang', name: 'Serang', lon: 106.15, lat: -6.12 },
+      { key: 'gunung_karang', name: 'Gunung Karang', lon: 106.05, lat: -6.27 },
+      { key: 'kamasan', name: 'Kamasan (Cinangka)', lon: 105.88, lat: -6.17 }
+    ];
+
+    const PHASES = [
+      {
+        id: 'fase-1',
+        roman: 'I',
+        era: 'wasyid',
+        shortTitle: 'Akar Perlawanan',
+        yearShort: '1884–1887',
+        name: 'Akar Perlawanan & Konsolidasi Ulama',
+        period: '1884 – 1887',
+        spanLabel: '3 Tahun',
+        timelineLeft: 0,
+        timelineWidth: 10,
+        status: 'Konsolidasi Ulama',
+        capital: 'Beji & Delingseng',
+        area: 'KH. Wasyid',
+        wasyidStep: 0,
+        syamunStep: -1,
+        camPos: [-0.2, 4.4, 4.8],
+        figures: [
+          { name: 'KH. Wasyid', role: 'Pahlawan Nasional (2026)' },
+          { name: 'KH. Tubagus Ismail', role: 'Ulama Pejuang' },
+          { name: 'KH. Abdul Karim', role: 'Mursyid Tarekat' }
+        ],
+        summary: 'Penindasan pajak kolonial Belanda pasca-letusan Krakatau (1883) dan penghancuran menara masjid memicu kemarahan rakyat Banten. KH. Wasyid menggalang kekuatan melalui jaringan pesantren dan tarekat untuk merencanakan perlawanan.',
+        storyDetail: 'Pada tahun 1887, KH. Wasyid sempat dipenjara dan dihukum cambuk oleh Belanda karena menebang pohon keramat yang dianggap meresahkan umat. Namun hukuman itu justru mengobarkan semangat jihad dan memperkuat persatuan santri serta jawara.',
+        legacy: 'Terbentuknya jaringan perlawanan rakyat berbasis pesantren dan tarekat yang menjadi fondasi meletusnya Geger Cilegon 1888.',
+        legend: [
+          { color: '#e05252', label: 'Basis Konsolidasi KH. Wasyid' },
+          { color: '#f6d88b', label: 'Jaringan Pesantren & Tarekat' }
+        ],
+        activeMonuments: ['beji', 'cilegon'],
+        hotspots: [
+          { id: 1, type: 'wasyid', name: 'Kampung Beji', sub: 'Ciwandan, Cilegon', lon: 105.97, lat: -6.02, desc: 'Basis awal konsolidasi KH. Wasyid bersama para ulama, santri, dan jawara untuk menyusun strategi perlawanan terhadap pajak kolonial.' },
+          { id: 2, type: 'wasyid', name: 'Delingseng', sub: 'Ciwandan, Cilegon', lon: 105.99, lat: -6.04, desc: 'Wilayah penting tempat berkumpulnya para pejuang dan murid-murid pesantren sebelum bergerak menuju pusat kota Cilegon.' },
+          { id: 3, type: 'wasyid', name: 'Pelabuhan Karangantu', sub: 'Akses Kolonial Belanda', lon: 106.16, lat: -6.03, desc: 'Gerbang laut utama yang kelak digunakan Belanda untuk mendatangkan bala bantuan besar dari Batavia.' }
+        ]
+      },
+      {
+        id: 'fase-2',
+        roman: 'II',
+        era: 'wasyid',
+        shortTitle: 'Geger Cilegon',
+        yearShort: '9 Jul 1888',
+        name: 'Meletusnya Geger Cilegon',
+        period: '9 Juli 1888',
+        spanLabel: 'Hari Puncak',
+        timelineLeft: 12,
+        timelineWidth: 8,
+        status: 'Cilegon Dikuasai Pejuang',
+        capital: 'Saneja – Alun-Alun Cilegon',
+        area: 'KH. Wasyid & Lurah Jasim',
+        wasyidStep: 1,
+        syamunStep: -1,
+        camPos: [0.2, 4.1, 4.3],
+        figures: [
+          { name: 'KH. Wasyid', role: 'Panglima Perlawanan' },
+          { name: 'Lurah Jasim', role: 'Pemimpin Aksi' },
+          { name: 'Haji Abdulgani & Haji Usman', role: 'Tokoh Pejuang' }
+        ],
+        summary: 'Pukul 02.00 dini hari pada 9 Juli 1888, pasukan santri, petani, dan jawara bergerak menyerbu pusat kekuasaan kolonial di Cilegon. Mereka membebaskan tahanan penjara dan melumpuhkan pejabat kolonial serta antek-anteknya.',
+        storyDetail: 'Serbuan dini hari yang terkoordinasi membuat Cilegon sempat dikuasai penuh oleh para pejuang. Peristiwa heroik ini dikenal dalam sejarah nasional sebagai Geger Cilegon 1888.',
+        legacy: 'Simbol keberanian rakyat Banten menolak penindasan pajak kolonial dan kesewenang-wenangan penguasa asing.',
+        legend: [
+          { color: '#e05252', label: 'Rute Serbuan KH. Wasyid (Merah)' },
+          { color: '#f6d88b', label: 'Pusat Kekuasaan Kolonial' }
+        ],
+        activeMonuments: ['beji', 'cilegon'],
+        hotspots: [
+          { id: 1, type: 'wasyid', name: 'Saneja', sub: 'Titik Kumpul Pasukan', lon: 106.03, lat: -6.005, desc: 'Titik pergerakan awal pasukan santri dan jawara sebelum menyerbu pusat kota Cilegon pada pukul 02.00 dini hari.' },
+          { id: 2, type: 'wasyid', name: 'Pasar Jombang Wetan', sub: 'Aksi Dini Hari', lon: 106.055, lat: -5.995, desc: 'Kawasan strategis tempat pasukan pejuang menguasai jalur komunikasi dan melumpuhkan kekuatan kolonial.' },
+          { id: 3, type: 'wasyid', name: 'Alun-Alun Cilegon', sub: 'Pusat Kekuasaan Kolonial', lon: 106.05, lat: -6.00, desc: 'Jantung pemerintahan Belanda di Cilegon yang berhasil dikuasai pejuang setelah membebaskan tahanan penjara.' }
+        ]
+      },
+      {
+        id: 'fase-3',
+        roman: 'III',
+        era: 'wasyid',
+        shortTitle: 'Long March & Sumur',
+        yearShort: '10–30 Jul 1888',
+        name: 'Pertempuran Mundur & Gugurnya KH. Wasyid',
+        period: '10 – 30 Juli 1888',
+        spanLabel: '20 Hari',
+        timelineLeft: 20,
+        timelineWidth: 14,
+        status: 'Gugur sebagai Syahid',
+        capital: 'Toyomerto → Sumur',
+        area: 'KH. Wasyid',
+        wasyidStep: 3,
+        syamunStep: -1,
+        camPos: [-0.8, 5.2, 5.8],
+        figures: [
+          { name: 'KH. Wasyid', role: 'Gugur 30 Juli 1888' },
+          { name: 'Siti Hajar', role: 'Putri KH. Wasyid (ke Makkah)' },
+          { name: 'Pasukan Belanda Batavia', role: 'Ekspedisi Balasan' }
+        ],
+        summary: 'Belanda mengirim bala bantuan besar melalui Pelabuhan Karangantu. Setelah pertempuran sengit di Toyomerto (Kramatwatu), KH. Wasyid memimpin long march ke arah Banten Selatan hingga gugur dalam pertempuran terakhir di Sumur (Pandeglang) pada 30 Juli 1888.',
+        storyDetail: 'Pasca-peristiwa ini, keluarga KH. Wasyid dikejar Belanda hingga putri beliau (Siti Hajar—ibu dari KH. Syam’un) diselamatkan berlayar ke Makkah. Dari sinilah benih generasi penerus lahir.',
+        legacy: 'Pengorbanan tertinggi KH. Wasyid yang pada November 2026 resmi dianugerahi gelar Pahlawan Nasional.',
+        legend: [
+          { color: '#e05252', label: 'Rute Gerilya KH. Wasyid (Beji → Sumur)' },
+          { color: '#ff9966', label: 'Kedatangan Pasukan Belanda' }
+        ],
+        activeMonuments: ['beji', 'cilegon', 'toyomerto', 'sumur'],
+        hotspots: [
+          { id: 1, type: 'wasyid', name: 'Pelabuhan Karangantu', sub: 'Bala Bantuan Batavia', lon: 106.16, lat: -6.03, desc: 'Titik pendaratan pasukan besar Belanda dari Batavia untuk memadamkan perlawanan di Cilegon.' },
+          { id: 2, type: 'wasyid', name: 'Toyomerto (Kramatwatu)', sub: 'Pertempuran Sengit', lon: 106.10, lat: -6.03, desc: 'Lokasi pertempuran sengit sebelum KH. Wasyid memutuskan memimpin long march menuju Banten Selatan.' },
+          { id: 3, type: 'wasyid', name: 'Kecamatan Sumur (Pandeglang)', sub: 'Gugurnya KH. Wasyid (30 Juli 1888)', lon: 105.59, lat: -6.68, desc: 'Medan pertempuran terakhir di ujung selatan Banten tempat KH. Wasyid gugur membela kehormatan umat dan tanah air.' }
+        ]
+      },
+      {
+        id: 'fase-4',
+        roman: 'IV',
+        era: 'syamun',
+        shortTitle: 'Al-Khairiyah',
+        yearShort: '1916–1925',
+        name: 'Lahirnya Sang Penerus & Revolusi Pendidikan Al-Khairiyah',
+        period: '1916 – 1925',
+        spanLabel: '9 Tahun',
+        timelineLeft: 38,
+        timelineWidth: 20,
+        status: 'Revolusi Pendidikan',
+        capital: 'Citangkil, Cilegon',
+        area: 'KH. Syam\'un (Cucu)',
+        wasyidStep: 3,
+        syamunStep: 0,
+        camPos: [0.1, 4.3, 4.7],
+        figures: [
+          { name: 'KH. Syam\'un', role: 'Pahlawan Nasional (2018)' },
+          { name: 'Siti Hajar', role: 'Ibunda (Putri KH. Wasyid)' }
+        ],
+        summary: 'Setelah menuntut ilmu di Masjidil Haram (Makkah) dan Universitas Al-Azhar (Mesir), KH. Syam’un kembali ke Cilegon. Ia menyadari penjajah tidak hanya dilawan dengan senjata, tetapi juga dengan kecerdasan.',
+        storyDetail: 'Beliau mendirikan Pesantren Al-Khairiyah pada 1916 yang kemudian dimodernisasi menjadi sistem madrasah klasikal pada 1925 dengan memadukan ilmu agama dan pengetahuan umum.',
+        legacy: 'Lahirnya lembaga pendidikan Islam modern Al-Khairiyah yang mencetak ribuan kader ulama dan pejuang kemerdekaan.',
+        legend: [
+          { color: '#1f9d78', label: 'Pusat Pendidikan Al-Khairiyah (Hijau)' },
+          { color: '#e05252', label: 'Jejak Historis KH. Wasyid (Merah)' }
+        ],
+        activeMonuments: ['citangkil', 'cilegon'],
+        hotspots: [
+          { id: 1, type: 'syamun', name: 'Citangkil (Al-Khairiyah)', sub: 'Didirikan 1916 / Madrasah 1925', lon: 106.03, lat: -6.01, desc: 'Pusat revolusi pendidikan Islam di Banten yang memadukan kurikulum agama dan pengetahuan umum sebagai senjata melawan kebodohan kolonial.' },
+          { id: 2, type: 'syamun', name: 'Cilegon', sub: 'Jaringan Alumni', lon: 106.05, lat: -6.00, desc: 'Dari Cilegon, cabang-cabang Al-Khairiyah menyebar ke seluruh Banten, Lampung, hingga Jakarta.' }
+        ]
+      },
+      {
+        id: 'fase-5',
+        roman: 'V',
+        era: 'syamun',
+        shortTitle: 'Komandan PETA',
+        yearShort: '1942–1945',
+        name: 'Komandan PETA & Penggerak Kemerdekaan Banten',
+        period: '1942 – 1945',
+        spanLabel: '3 Tahun',
+        timelineLeft: 60,
+        timelineWidth: 16,
+        status: 'Persiapan Kemerdekaan',
+        capital: 'Serang & Cilegon',
+        area: 'Daidancho KH. Syam\'un',
+        wasyidStep: 3,
+        syamunStep: 1,
+        camPos: [0.4, 4.4, 4.9],
+        figures: [
+          { name: 'KH. Syam\'un', role: 'Daidancho PETA' }
+        ],
+        summary: 'Pada masa pendudukan Jepang, KH. Syam’un masuk militer dan diangkat menjadi Daidancho (Komandan Batalyon) PETA di wilayah Serang-Cilegon.',
+        storyDetail: 'Posisi strategis ini digunakannya secara cerdas untuk melatih pemuda-pemuda Banten secara militer sebagai persiapan merebut kemerdekaan Indonesia.',
+        legacy: 'Terbentuknya kader militer pejuang Banten yang siap memanggul senjata begitu Proklamasi 17 Agustus 1945 dikumandangkan.',
+        legend: [
+          { color: '#1f9d78', label: 'Rute KH. Syam\'un: Citangkil → Serang' },
+          { color: '#e05252', label: 'Jejak Historis KH. Wasyid' }
+        ],
+        activeMonuments: ['citangkil', 'serang'],
+        hotspots: [
+          { id: 1, type: 'syamun', name: 'Markas PETA Serang', sub: 'Daidancho (Komandan Batalyon)', lon: 106.15, lat: -6.12, desc: 'Pusat pelatihan militer pemuda-pemuda Banten di bawah komando KH. Syam’un sebagai persiapan merebut kemerdekaan.' },
+          { id: 2, type: 'syamun', name: 'Wilayah Cilegon', sub: 'Basis Santri & Pemuda', lon: 106.05, lat: -6.00, desc: 'Kader-kader Al-Khairiyah menjadi tulang punggung kekuatan pemuda pejuang di kawasan Serang-Cilegon.' }
+        ]
+      },
+      {
+        id: 'fase-6',
+        roman: 'VI',
+        era: 'syamun',
+        shortTitle: 'Brigade Tirtayasa',
+        yearShort: '1945–1949',
+        name: 'Panglima Brigade Tirtayasa, Bupati Serang, hingga Perang Gerilya',
+        period: '1945 – 1949',
+        spanLabel: '4 Tahun',
+        timelineLeft: 76,
+        timelineWidth: 24,
+        status: 'Pahlawan Nasional (2018)',
+        capital: 'Serang → Gn. Karang → Kamasan',
+        area: 'Brigjen (Anumerta) KH. Syam\'un',
+        wasyidStep: 3,
+        syamunStep: 3,
+        camPos: [0.2, 5.1, 5.6],
+        figures: [
+          { name: 'Brigjen (Anumerta) KH. Syam\'un', role: 'Bupati Serang & Panglima' }
+        ],
+        summary: 'Pasca-Proklamasi, KH. Syam’un memimpin BKR/TKR (cikal bakal TNI Divisi Siliwangi Brigade I Tirtayasa) sekaligus dipercaya menjabat Bupati Serang (1945–1949). Saat Agresi Militer Belanda II meletus akhir 1948, beliau menolak menyerah.',
+        storyDetail: 'Beliau memimpin perang gerilya masuk ke hutan di Gunung Karang (Pandeglang) hingga Desa Kamasan, Cinangka (Anyer), tempat beliau wafat karena sakit di medan gerilya pada 2 Maret 1949.',
+        legacy: 'Menutup estafet perjuangan keluarga yang gemilang: kakek dan cucu resmi menyandang gelar Pahlawan Nasional Republik Indonesia.',
+        legend: [
+          { color: '#1f9d78', label: 'Rute Gerilya KH. Syam\'un (Hijau)' },
+          { color: '#e05252', label: 'Rute Gerilya KH. Wasyid (Merah)' }
+        ],
+        activeMonuments: ['citangkil', 'serang', 'gunung_karang', 'kamasan', 'sumur'],
+        hotspots: [
+          { id: 1, type: 'syamun', name: 'Serang (1945–1949)', sub: 'Bupati & Panglima TKR/TNI', lon: 106.15, lat: -6.12, desc: 'Pusat pemerintahan dan komando Brigade I Tirtayasa sebelum Agresi Militer Belanda II memaksa pertempuran gerilya.' },
+          { id: 2, type: 'syamun', name: 'Gunung Karang (Pandeglang)', sub: 'Basis Perang Gerilya', lon: 106.05, lat: -6.27, desc: 'Kawasan hutan pegunungan tempat KH. Syam’un memimpin perlawanan gerilya pantang menyerah pada akhir 1948.' },
+          { id: 3, type: 'syamun', name: 'Desa Kamasan, Cinangka', sub: 'Wafat 2 Maret 1949', lon: 105.88, lat: -6.17, desc: 'Tempat Brigjen (Anumerta) KH. Syam’un wafat karena sakit di medan gerilya demi mempertahankan kedaulatan RI.' }
+        ]
+      }
+    ];
+
+    /* -----------------------------------------------------------
+       3. AUDIO MUSEUM OFFLINE & NARATOR LOKAL
+       ----------------------------------------------------------- */
+    let toastTimer = null;
+    function showToast(msg, duration = 3500) {
+      const el = document.getElementById('audio-toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('visible'), duration);
+    }
+
+    const MuseumAudio = {
+      ctx: null, masterGain: null, ambientGain: null, enabled: false, ambientStarted: false,
+      ensureContext() {
+        try {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return false;
+            this.ctx = new AC();
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = 0.72;
+            this.masterGain.connect(this.ctx.destination);
+          }
+          if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          return true;
+        } catch (e) { return false; }
+      },
+      startAmbient() {
+        if (this.ambientStarted || !this.ctx) return;
+        try {
+          this.ambientGain = this.ctx.createGain();
+          this.ambientGain.gain.value = 0;
+          this.ambientGain.connect(this.masterGain);
+          const lp = this.ctx.createBiquadFilter();
+          lp.type = 'lowpass'; lp.frequency.value = 260;
+          lp.connect(this.ambientGain);
+          [73.42, 110.0].forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            osc.type = idx === 0 ? 'sine' : 'triangle'; osc.frequency.value = freq;
+            const g = this.ctx.createGain(); g.gain.value = idx === 0 ? 0.05 : 0.015;
+            osc.connect(g); g.connect(lp); osc.start();
+          });
+          this.ambientStarted = true;
+        } catch (e) {}
+      },
+      toggle() {
+        if (!this.ensureContext()) { showToast('Browser tidak mendukung Web Audio.'); return; }
+        this.enabled = !this.enabled;
+        const btn = document.getElementById('btn-audio');
+        if (this.enabled) {
+          this.startAmbient();
+          if (this.ambientGain) this.ambientGain.gain.setTargetAtTime(0.55, this.ctx.currentTime, 0.35);
+          btn.classList.add('active'); btn.textContent = '🔊 Suara Aktif';
+          this.playPhaseTransition(currentPhaseIdx);
+          showToast('Audio museum aktif (100% offline).');
+        } else {
+          if (this.ambientGain) this.ambientGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.25);
+          btn.classList.remove('active'); btn.textContent = '🔇 Suara';
+          showToast('Efek suara dimatikan.', 2000);
+        }
+      },
+      playTone(freq, delay = 0, duration = 1.1, gainVal = 0.1, type = 'triangle') {
+        if (!this.enabled || !this.ensureContext()) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const env = this.ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, now);
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.linearRampToValueAtTime(gainVal, now + 0.03);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(env); env.connect(this.masterGain);
+        osc.start(now); osc.stop(now + duration + 0.05);
+      },
+      playPhaseTransition(idx) {
+        const motifs = [
+          [261.63, 311.13, 392.0],
+          [293.66, 349.23, 440.0],
+          [196.0, 233.08, 293.66],
+          [293.66, 369.99, 440.0],
+          [329.63, 392.0, 493.88],
+          [261.63, 329.63, 392.0, 523.25]
+        ];
+        motifs[idx % motifs.length].forEach((f, i) => this.playTone(f, i * 0.1, 1.3, 0.085, 'triangle'));
+      },
+      playPinClick() { this.playTone(587.33, 0, 0.45, 0.09, 'sine'); },
+      playUiClick() { this.playTone(392.0, 0, 0.16, 0.05, 'sine'); },
+      playQuizResult(ok) {
+        if (ok) { this.playTone(523.25, 0, 0.3, 0.1); this.playTone(659.25, 0.1, 0.4, 0.1); }
+        else { this.playTone(233.08, 0, 0.3, 0.1, 'sawtooth'); }
+      }
+    };
+
+    const NarrationEngine = {
+      supported: typeof window !== 'undefined' && 'speechSynthesis' in window,
+      speaking: false, preferredVoice: null,
+      init() {
+        if (!this.supported) return;
+        const loadV = () => {
+          const vs = window.speechSynthesis.getVoices() || [];
+          this.preferredVoice = vs.find((v) => v.lang && v.lang.toLowerCase().startsWith('id')) || null;
+        };
+        loadV();
+        if (window.speechSynthesis.onvoiceschanged !== undefined) window.speechSynthesis.onvoiceschanged = loadV;
+      },
+      updateBtns(active) {
+        const b1 = document.getElementById('btn-narrate');
+        const b2 = document.getElementById('story-narrate-btn');
+        if (b1) { b1.classList.toggle('speaking', active); b1.textContent = active ? '⏹ Hentikan' : '🎙️ Narator'; }
+        if (b2) b2.textContent = active ? '⏹ Hentikan Narasi' : '🎙️ Putar Narasi';
+      },
+      stop() {
+        if (this.supported) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+        this.speaking = false; this.updateBtns(false);
+      },
+      speak(text, label = 'Narasi') {
+        if (!this.supported) { showToast('Narator tidak didukung browser ini.'); return; }
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = this.preferredVoice ? this.preferredVoice.lang : 'id-ID';
+          if (this.preferredVoice) u.voice = this.preferredVoice;
+          u.rate = 0.96;
+          u.onstart = () => { this.speaking = true; this.updateBtns(true); showToast(`🎙️ Membacakan: ${label}`); };
+          u.onend = () => { this.speaking = false; this.updateBtns(false); };
+          u.onerror = () => { this.speaking = false; this.updateBtns(false); };
+          window.speechSynthesis.speak(u);
+        } catch (e) {}
+      },
+      speakCurrentPhase() {
+        if (this.speaking) { this.stop(); return; }
+        const ph = currentPhase;
+        this.speak(`Fase ${ph.roman}: ${ph.name}, tahun ${ph.period}. ${ph.summary} ${ph.storyDetail}`, ph.shortTitle);
+      }
+    };
+    NarrationEngine.init();
+
+    /* -----------------------------------------------------------
+       4. GEOGRAFI & TEKSTUR PETA BANTEN BARAT
+       ----------------------------------------------------------- */
+    const mapCanvas = document.createElement('canvas'); mapCanvas.width = CW; mapCanvas.height = CH;
+    const pctx = mapCanvas.getContext('2d');
+    const mapTexture = new THREE.CanvasTexture(mapCanvas); mapTexture.colorSpace = THREE.SRGBColorSpace;
+
+    function getElevationAtLonLat(lon, lat) {
+      // Gunung Karang sekitar 106.05, -6.27
+      const dKarang = Math.hypot(lon - 106.05, lat + 6.27);
+      const hKarang = 0.24 * Math.exp(-(dKarang * dKarang) / 0.008);
+      // Bukit barat / Anyer - Cinangka - Sumur
+      const dWest = Math.hypot(lon - 105.78, lat + 6.45);
+      const hWest = 0.14 * Math.exp(-(dWest * dWest) / 0.02);
+      // Laut Jawa (Utara > -5.97) & Selat Sunda (Barat < 105.84 jika lat > -6.12)
+      const isSea = (lat > -5.97) || (lon < 105.86 && lat > -6.15) || (lon < 105.55);
+      if (isSea) return -0.05;
+      return 0.045 + hKarang + hWest + Math.sin(lon * 18) * Math.cos(lat * 18) * 0.008;
+    }
+
+    function paintMapTextureForPhase(phase) {
+      const seaGrad = pctx.createRadialGradient(CW * 0.3, CH * 0.4, 80, CW * 0.5, CH * 0.5, CW * 0.7);
+      seaGrad.addColorStop(0, '#18475c'); seaGrad.addColorStop(1, '#071722');
+      pctx.fillStyle = seaGrad; pctx.fillRect(0, 0, CW, CH);
+
+      // Graticule halus
+      pctx.strokeStyle = 'rgba(218, 176, 98, 0.12)'; pctx.lineWidth = 1.4;
+      for (let i = 0; i <= 10; i++) {
+        pctx.beginPath(); pctx.moveTo((i / 10) * CW, 0); pctx.lineTo((i / 10) * CW, CH); pctx.stroke();
+        pctx.beginPath(); pctx.moveTo(0, (i / 10) * CH); pctx.lineTo(CW, (i / 10) * CH); pctx.stroke();
+      }
+
+      // Daratan Banten Barat (disederhanakan secara estetis)
+      const landPts = [
+        [105.90, -5.96], [106.05, -5.95], [106.22, -5.98], [106.35, -6.05],
+        [106.35, -6.82], [105.54, -6.82], [105.55, -6.68], [105.75, -6.48],
+        [105.84, -6.30], [105.86, -6.15], [105.89, -6.02]
+      ];
+      pctx.beginPath();
+      const [sx, sy] = lonLatToCanvas(landPts[0][0], landPts[0][1]);
+      pctx.moveTo(sx, sy);
+      landPts.slice(1).forEach(([ln, lt]) => { const [x, y] = lonLatToCanvas(ln, lt); pctx.lineTo(x, y); });
+      pctx.closePath();
+
+      const landGrad = pctx.createLinearGradient(0, 0, CW, CH);
+      landGrad.addColorStop(0, phase.era === 'wasyid' ? '#4a3530' : '#2a4a3f');
+      landGrad.addColorStop(1, '#3b372e');
+      pctx.fillStyle = landGrad; pctx.fill();
+      pctx.strokeStyle = '#f6d88b'; pctx.lineWidth = 4; pctx.stroke();
+
+      // Label Laut
+      pctx.font = '700 28px "Cinzel", Georgia, serif'; pctx.fillStyle = 'rgba(218, 176, 98, 0.22)'; pctx.textAlign = 'center';
+      const [l1x, l1y] = lonLatToCanvas(105.68, -6.12); pctx.fillText('SELAT SUNDA', l1x, l1y);
+      const [l2x, l2y] = lonLatToCanvas(106.15, -5.935); pctx.fillText('LAUT JAWA', l2x, l2y);
+
+      // Label Kota Utama
+      pctx.font = '700 18px "Plus Jakarta Sans", sans-serif'; pctx.fillStyle = 'rgba(246, 216, 139, 0.9)';
+      const labels = [
+        ['CILEGON', 106.05, -5.99], ['SERANG', 106.15, -6.12], ['BEJI', 105.97, -6.03],
+        ['GN. KARANG', 106.05, -6.29], ['KAMASAN', 105.88, -6.19], ['SUMUR', 105.59, -6.69]
+      ];
+      labels.forEach(([t, ln, lt]) => {
+        const [x, y] = lonLatToCanvas(ln, lt);
+        pctx.fillText(t, x, y);
+      });
+
+      mapTexture.needsUpdate = true;
+    }
+
+    /* -----------------------------------------------------------
+       5. SCENE THREE.JS, MEJA RELIEF, & JALUR GERILYA
+       ----------------------------------------------------------- */
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.copy(DEFAULT_CAM_POS);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.localClippingEnabled = true;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.copy(DEFAULT_TARGET);
+    controls.enableDamping = true;
+    controls.maxPolarAngle = Math.PI * 0.48;
+    controls.autoRotate = true; controls.autoRotateSpeed = 0.3;
+
+    scene.add(new THREE.HemisphereLight(0xb2e0d4, 0x261d14, 0.85));
+    const keyLight = new THREE.DirectionalLight(0xffe6b3, 2.2); keyLight.position.set(4.5, 8.2, 5.2); scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0x52c2b2, 0.9); fillLight.position.set(-5.8, 4.2, 2.5); scene.add(fillLight);
+
+    const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.2);
+    const mapTableGroup = new THREE.Group();
+    const sliceableMaterials = [];
+
+    const terrainGeo = new THREE.PlaneGeometry(MAP_W, MAP_D, 140, 88);
+    terrainGeo.rotateX(-Math.PI / 2);
+    const posAttr = terrainGeo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const wx = posAttr.getX(i), wz = posAttr.getZ(i);
+      const lon = LON_MIN + (wx / MAP_W + 0.5) * (LON_MAX - LON_MIN);
+      const lat = LAT_MAX - (wz / MAP_D + 0.5) * (LAT_MAX - LAT_MIN);
+      posAttr.setY(i, getElevationAtLonLat(lon, lat));
+    }
+    terrainGeo.computeVertexNormals();
+
+    const terrainMat = new THREE.MeshStandardMaterial({ map: mapTexture, roughness: 0.78, metalness: 0.14, side: THREE.DoubleSide, clippingPlanes: [] });
+    sliceableMaterials.push(terrainMat);
+    const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+    terrainMesh.position.y = BASE_Y;
+    mapTableGroup.add(terrainMesh);
+
+    // Bingkai Kuningan-Emas
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0xdab062, roughness: 0.3, metalness: 0.85, clippingPlanes: [] });
+    sliceableMaterials.push(frameMat);
+    const rimThick = 0.18, rimH = 0.45;
+    const nF = new THREE.Mesh(new THREE.BoxGeometry(MAP_W + rimThick * 2, rimH, rimThick), frameMat); nF.position.set(0, BASE_Y - 0.16, -MAP_D / 2 - rimThick / 2);
+    const sF = nF.clone(); sF.position.z = MAP_D / 2 + rimThick / 2;
+    const wF = new THREE.Mesh(new THREE.BoxGeometry(rimThick, rimH, MAP_D), frameMat); wF.position.set(-MAP_W / 2 - rimThick / 2, BASE_Y - 0.16, 0);
+    const eF = wF.clone(); eF.position.x = MAP_W / 2 + rimThick / 2;
+    mapTableGroup.add(nF, sF, wF, eF);
+    scene.add(mapTableGroup);
+
+    // Jalur Gerilya Ganda (Merah: KH. Wasyid, Hijau: KH. Syam'un)
+    const trailsGroup = new THREE.Group();
+    mapTableGroup.add(trailsGroup);
+
+    function drawAnimatedRoute(route, maxStep, colorHex) {
+      for (let i = 0; i < Math.min(maxStep, route.length - 1); i++) {
+        const c1 = route[i], c2 = route[i + 1];
+        const p1 = lonLatToWorld(c1.lon, c1.lat, Math.max(0.05, getElevationAtLonLat(c1.lon, c1.lat)) + 0.06);
+        const p2 = lonLatToWorld(c2.lon, c2.lat, Math.max(0.05, getElevationAtLonLat(c2.lon, c2.lat)) + 0.06);
+        const mid = p1.clone().lerp(p2, 0.5); mid.y += 0.28 + p1.distanceTo(p2) * 0.12;
+        const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
+        const mat = new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.75 });
+        trailsGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.02, 8, false), mat));
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.12, 8), mat);
+        cone.position.copy(curve.getPointAt(0.75));
+        cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), curve.getTangentAt(0.75));
+        trailsGroup.add(cone);
+      }
+    }
+
+    function rebuildTrailsForPhase(phase) {
+      while (trailsGroup.children.length > 0) trailsGroup.remove(trailsGroup.children[0]);
+      if (phase.wasyidStep >= 1) drawAnimatedRoute(WASYID_ROUTE, phase.wasyidStep, 0xe05252);
+      if (phase.syamunStep >= 1) drawAnimatedRoute(SYAMUN_ROUTE, phase.syamunStep, 0x1f9d78);
+    }
+
+    /* -----------------------------------------------------------
+       6. STATE, HOTSPOT, MODAL & KUIS
+       ----------------------------------------------------------- */
+    let currentPhaseIdx = 0;
+    let currentPhase = PHASES[0];
+    let hotspotElements = [];
+    let activeHotspotIndex = -1;
+    let isClipActive = false, isTrailActive = true, isWireActive = false, isQuizMode = false, autoplayTimer = null;
+    let camLerpActive = false;
+    const camGoalPos = new THREE.Vector3(), camGoalTarget = new THREE.Vector3();
+
+    function applyVisualModes() {
+      sliceableMaterials.forEach((m) => { m.clippingPlanes = isClipActive ? [clipPlane] : []; m.needsUpdate = true; });
+      terrainMat.wireframe = isWireActive;
+      trailsGroup.visible = isTrailActive;
+    }
+
+    function buildHotspotDOM(phase) {
+      const layer = document.getElementById('hotspots-layer');
+      layer.innerHTML = '';
+      hotspotElements = phase.hotspots.map((hs, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'hotspot-pin';
+        btn.innerHTML = `<span class="hotspot-dot ${hs.type || ''}">${idx + 1}</span><span class="hotspot-label">${hs.name}</span>`;
+        btn.addEventListener('click', (e) => { e.stopPropagation(); onHotspotClick(idx); });
+        layer.appendChild(btn);
+        return btn;
+      });
+    }
+
+    function updateHotspotsProjection() {
+      const w = window.innerWidth, h = window.innerHeight;
+      const tmp = new THREE.Vector3();
+      currentPhase.hotspots.forEach((hs, idx) => {
+        const el = hotspotElements[idx]; if (!el) return;
+        tmp.copy(lonLatToWorld(hs.lon, hs.lat, Math.max(0.06, getElevationAtLonLat(hs.lon, hs.lat)) + 0.14));
+        el.classList.toggle('hidden-by-clip', isClipActive && clipPlane.distanceToPoint(tmp) < -0.02);
+        tmp.project(camera);
+        el.style.left = `${(tmp.x * 0.5 + 0.5) * w}px`;
+        el.style.top = `${(-tmp.y * 0.5 + 0.5) * h}px`;
+        el.style.display = tmp.z > 1 ? 'none' : 'flex';
+      });
+    }
+
+    function onHotspotClick(idx) {
+      if (isQuizMode) { handleQuizAnswer(idx); return; }
+      MuseumAudio.playPinClick();
+      activeHotspotIndex = idx;
+      const hs = currentPhase.hotspots[idx];
+      const pt = lonLatToWorld(hs.lon, hs.lat, Math.max(0.06, getElevationAtLonLat(hs.lon, hs.lat)));
+      camGoalTarget.copy(pt); camGoalPos.copy(pt).add(new THREE.Vector3(-0.1, 2.2, 2.5));
+      camLerpActive = true; controls.autoRotate = false;
+      document.getElementById('btn-rotate').classList.remove('active');
+
+      document.getElementById('tooltip-badge').textContent = `FASE ${currentPhase.roman} · PIN #${idx + 1}`;
+      document.getElementById('tooltip-title').textContent = hs.name;
+      document.getElementById('tooltip-sub').textContent = hs.sub;
+      document.getElementById('tooltip-desc').textContent = hs.desc;
+      document.getElementById('hotspot-tooltip').classList.add('visible');
+    }
+
+    function hideTooltip() { document.getElementById('hotspot-tooltip').classList.remove('visible'); activeHotspotIndex = -1; }
+
+    function renderPhaseStrip() {
+      const strip = document.getElementById('phase-strip');
+      strip.innerHTML = PHASES.map((ph, idx) => `
+        <button class="phase-chip ${ph.era === 'syamun' ? 'syamun-era' : ''} ${idx === currentPhaseIdx ? 'active' : ''}" data-idx="${idx}" type="button">
+          <span class="chip-num">${ph.roman}.</span>
+          <span>${ph.shortTitle}</span>
+          <span class="chip-year">${ph.yearShort}</span>
+        </button>
+      `).join('');
+      strip.querySelectorAll('.phase-chip').forEach((btn) => {
+        btn.addEventListener('click', () => { stopAutoplay(); loadPhase(Number(btn.dataset.idx)); });
+      });
+    }
+
+    function renderLegend(phase) {
+      document.getElementById('map-legend').innerHTML =
+        `<div class="legend-title">Legenda Peta · Fase ${phase.roman}</div>` +
+        phase.legend.map((it) => `<div class="legend-item"><span class="legend-swatch" style="background:${it.color}"></span><span>${it.label}</span></div>`).join('');
+    }
+
+    function renderPanelInfo(phase) {
+      document.getElementById('ui-phase-badge').textContent = `FASE ${phase.roman}`;
+      document.getElementById('ui-status-badge').textContent = phase.status;
+      document.getElementById('ui-phase-name').textContent = phase.name;
+      document.getElementById('ui-phase-period').textContent = phase.period;
+      document.getElementById('ui-span-label').textContent = phase.spanLabel;
+      document.getElementById('timeline-span').style.left = `${phase.timelineLeft}%`;
+      document.getElementById('timeline-span').style.width = `${phase.timelineWidth}%`;
+      document.getElementById('ui-capital').textContent = phase.capital;
+      document.getElementById('ui-area').textContent = phase.area;
+
+      document.getElementById('btn-prev-phase').disabled = currentPhaseIdx === 0;
+      document.getElementById('btn-next-phase').disabled = currentPhaseIdx === PHASES.length - 1;
+
+      // Tab Peta
+      const locPane = document.getElementById('tab-locations');
+      locPane.innerHTML = `
+        <button type="button" class="panel-civ-teaser" id="panel-bridge-btn">
+          <div class="civ-teaser-text">
+            <strong>🌍 Jembatan Sejarah: Makkah &amp; Al-Azhar</strong>
+            <span>Kisah Siti Hajar (putri KH. Wasyid) hingga lahirnya Al-Khairiyah</span>
+          </div>
+          <span style="color:var(--gold-bright);">→</span>
+        </button>
+        <div class="figures-title">Tokoh Kunci</div>
+        <div class="figures-wrap">
+          ${phase.figures.map((f) => `<span class="figure-chip">${f.name} <small>${f.role}</small></span>`).join('')}
+        </div>
+        <div class="figures-title">Titik Strategis Peta (Klik untuk Zoom)</div>
+        ${phase.hotspots.map((hs, idx) => `
+          <div class="structure-item" data-idx="${idx}">
+            <div class="struct-num">${idx + 1}</div>
+            <div>
+              <div class="struct-name">${hs.name}</div>
+              <div class="struct-sub">${hs.sub}</div>
+              <div class="struct-desc">${hs.desc}</div>
+            </div>
+          </div>
+        `).join('')}
+      `;
+      document.getElementById('panel-bridge-btn').addEventListener('click', () => document.getElementById('bridge-modal-backdrop').classList.add('visible'));
+      locPane.querySelectorAll('.structure-item').forEach((it) => it.addEventListener('click', () => onHotspotClick(Number(it.dataset.idx))));
+
+      // Tab Narasi
+      const storyPane = document.getElementById('tab-story');
+      storyPane.innerHTML = `
+        <div class="narrate-story-bar">
+          <div class="narrate-story-text">Dengarkan narasi suara untuk Fase ${phase.roman} secara offline.</div>
+          <button class="narrate-story-btn" id="story-narrate-btn" type="button">${NarrationEngine.speaking ? '⏹ Hentikan' : '🎙️ Putar Narasi'}</button>
+        </div>
+        <div class="info-section"><h4>Ringkasan Fase ${phase.roman}</h4><p>${phase.summary}</p></div>
+        <div class="info-section"><h4>Detail Peristiwa</h4><p>${phase.storyDetail}</p></div>
+        <div class="highlight-box"><div class="highlight-box-title">🏛️ Dampak &amp; Warisan Sejarah</div><p>${phase.legacy}</p></div>
+      `;
+      document.getElementById('story-narrate-btn').addEventListener('click', () => NarrationEngine.speakCurrentPhase());
+
+      // Tab Pahlawan Nasional
+      document.getElementById('tab-heroes').innerHTML = `
+        <div class="hero-badge-card">
+          <div class="hero-badge-ribbon">★ Pahlawan Nasional · November 2026</div>
+          <div class="hero-badge-name">KH. Wasyid</div>
+          <div class="hero-badge-sub">Pemimpin Geger Cilegon 1888 (Kakek)</div>
+          <div class="hero-badge-desc">Ulama kharismatik dari Kampung Beji/Delingseng, Ciwandan, Cilegon. Menggalang jaringan pesantren dan tarekat melawan pajak kolonial Belanda hingga gugur dalam pertempuran terakhir di Sumur (Pandeglang) pada 30 Juli 1888. Resmi dianugerahi gelar Pahlawan Nasional pada November 2026.</div>
+        </div>
+        <div class="hero-badge-card">
+          <div class="hero-badge-ribbon">★ Pahlawan Nasional · 2018</div>
+          <div class="hero-badge-name">Brigjen TNI (Anumerta) KH. Syam'un</div>
+          <div class="hero-badge-sub">Pendiri Al-Khairiyah, Bupati Serang &amp; Panglima Brigade Tirtayasa (Cucu)</div>
+          <div class="hero-badge-desc">Putra dari Siti Hajar (putri KH. Wasyid). Alumni Masjidil Haram &amp; Universitas Al-Azhar Kairo yang memodernisasi pendidikan Islam lewat Al-Khairiyah (1916/1925), menjadi Daidancho PETA, Bupati Serang (1945–1949), dan wafat saat memimpin perang gerilya di Kamasan, Cinangka pada 2 Maret 1949.</div>
+        </div>
+      `;
+
+      initQuizForPhase();
+    }
+
+    // Kuis Peta 3D
+    let quizOrder = [], quizIndex = 0, quizScore = 0, quizCorrect = 0, quizWrong = 0, quizAnswered = false;
+    function initQuizForPhase() {
+      quizOrder = currentPhase.hotspots.map((_, i) => i).sort(() => Math.random() - 0.5);
+      quizIndex = 0; quizScore = 0; quizCorrect = 0; quizWrong = 0;
+      document.getElementById('quiz-score').textContent = '0';
+      document.getElementById('quiz-correct').textContent = '0';
+      document.getElementById('quiz-wrong').textContent = '0';
+      showQuizQuestion();
+    }
+    function showQuizQuestion() {
+      quizAnswered = false;
+      hotspotElements.forEach((el) => el.classList.remove('quiz-correct', 'quiz-wrong'));
+      const fb = document.getElementById('quiz-feedback'); fb.className = 'quiz-feedback'; fb.innerHTML = '';
+      document.getElementById('quiz-next-btn').style.display = 'none';
+      if (quizIndex >= quizOrder.length) {
+        document.getElementById('quiz-progress').textContent = 'KUIS SELESAI';
+        document.getElementById('quiz-question').textContent = `Hebat! Skor Anda ${quizScore} pada Fase ${currentPhase.roman}.`;
+        const nb = document.getElementById('quiz-next-btn'); nb.textContent = 'Ulangi Kuis'; nb.style.display = 'block';
+        return;
+      }
+      const hs = currentPhase.hotspots[quizOrder[quizIndex]];
+      document.getElementById('quiz-progress').textContent = `SOAL ${quizIndex + 1} DARI ${quizOrder.length}`;
+      document.getElementById('quiz-question').textContent = `Klik pin 3D untuk lokasi "${hs.name}" (${hs.sub})!`;
+    }
+    function handleQuizAnswer(clickedIdx) {
+      if (quizAnswered || quizIndex >= quizOrder.length) return;
+      quizAnswered = true;
+      const targetIdx = quizOrder[quizIndex];
+      const hs = currentPhase.hotspots[targetIdx];
+      const fb = document.getElementById('quiz-feedback');
+      if (clickedIdx === targetIdx) {
+        quizScore += Math.round(100 / quizOrder.length); quizCorrect += 1;
+        MuseumAudio.playQuizResult(true);
+        hotspotElements[clickedIdx].classList.add('quiz-correct');
+        fb.className = 'quiz-feedback correct';
+        fb.innerHTML = `<strong>✅ Benar!</strong> Pin #${targetIdx + 1} adalah <em>${hs.name}</em>.`;
+      } else {
+        quizWrong += 1;
+        MuseumAudio.playQuizResult(false);
+        hotspotElements[clickedIdx].classList.add('quiz-wrong');
+        hotspotElements[targetIdx].classList.add('quiz-correct');
+        fb.className = 'quiz-feedback wrong';
+        fb.innerHTML = `<strong>❌ Kurang tepat.</strong> Jawaban benar: <strong>Pin #${targetIdx + 1} (${hs.name})</strong>.`;
+      }
+      document.getElementById('quiz-score').textContent = quizScore;
+      document.getElementById('quiz-correct').textContent = quizCorrect;
+      document.getElementById('quiz-wrong').textContent = quizWrong;
+      const nb = document.getElementById('quiz-next-btn');
+      nb.textContent = quizIndex + 1 >= quizOrder.length ? 'Lihat Hasil →' : 'Soal Berikutnya →';
+      nb.style.display = 'block';
+    }
+    document.getElementById('quiz-next-btn').addEventListener('click', () => {
+      if (quizIndex >= quizOrder.length) initQuizForPhase();
+      else { quizIndex += 1; showQuizQuestion(); }
+    });
+
+    function loadPhase(idx) {
+      currentPhaseIdx = Math.max(0, Math.min(PHASES.length - 1, idx));
+      currentPhase = PHASES[currentPhaseIdx];
+      NarrationEngine.stop();
+      const overlay = document.getElementById('loading-overlay');
+      document.getElementById('loader-title').textContent = `FASE ${currentPhase.roman}: ${currentPhase.shortTitle.toUpperCase()}...`;
+      overlay.classList.add('visible'); hideTooltip();
+
+      setTimeout(() => {
+        paintMapTextureForPhase(currentPhase);
+        rebuildTrailsForPhase(currentPhase);
+        MuseumAudio.playPhaseTransition(currentPhaseIdx);
+        applyVisualModes();
+        renderPhaseStrip();
+        renderLegend(currentPhase);
+        renderPanelInfo(currentPhase);
+        buildHotspotDOM(currentPhase);
+        camGoalPos.set(currentPhase.camPos[0], currentPhase.camPos[1], currentPhase.camPos[2]);
+        camGoalTarget.copy(DEFAULT_TARGET);
+        camLerpActive = true;
+        setTimeout(() => overlay.classList.remove('visible'), 160);
+      }, 60);
+    }
+
+    function stopAutoplay() {
+      if (autoplayTimer) { clearInterval(autoplayTimer); autoplayTimer = null; }
+      const b = document.getElementById('btn-autoplay'); b.classList.remove('playing'); b.textContent = '▶ Putar Kronologi';
+    }
+
+    // Event Listeners
+    document.getElementById('btn-autoplay').addEventListener('click', function () {
+      if (autoplayTimer) stopAutoplay();
+      else { this.classList.add('playing'); this.textContent = '⏸ Jeda'; autoplayTimer = setInterval(() => loadPhase((currentPhaseIdx + 1) % PHASES.length), 6000); }
+    });
+    document.getElementById('btn-prev-phase').addEventListener('click', () => { stopAutoplay(); if (currentPhaseIdx > 0) loadPhase(currentPhaseIdx - 1); });
+    document.getElementById('btn-next-phase').addEventListener('click', () => { stopAutoplay(); if (currentPhaseIdx < PHASES.length - 1) loadPhase(currentPhaseIdx + 1); });
+    document.getElementById('btn-audio').addEventListener('click', () => MuseumAudio.toggle());
+    document.getElementById('btn-narrate').addEventListener('click', () => NarrationEngine.speakCurrentPhase());
+    document.getElementById('tooltip-speak-btn').addEventListener('click', () => {
+      if (activeHotspotIndex >= 0) {
+        const hs = currentPhase.hotspots[activeHotspotIndex];
+        NarrationEngine.speak(`${hs.name}. ${hs.sub}. ${hs.desc}`, hs.name);
+      }
+    });
+    document.getElementById('btn-bridge').addEventListener('click', () => document.getElementById('bridge-modal-backdrop').classList.add('visible'));
+    document.getElementById('bridge-close-btn').addEventListener('click', () => document.getElementById('bridge-modal-backdrop').classList.remove('visible'));
+    document.getElementById('bridge-close-foot').addEventListener('click', () => document.getElementById('bridge-modal-backdrop').classList.remove('visible'));
+    document.getElementById('bridge-speak-btn').addEventListener('click', () => {
+      NarrationEngine.speak('Pasca gugurnya KH. Wasyid pada 30 Juli 1888, putri beliau Siti Hajar diselamatkan berlayar ke Makkah. Dari pengasingan ini, putranya KH. Syamun menuntut ilmu di Masjidil Haram dan Universitas Al-Azhar Kairo, lalu kembali mendirikan Al-Khairiyah pada 1916.', 'Jembatan Sejarah');
+    });
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        const id = btn.dataset.tab;
+        document.getElementById(`tab-${id}`).classList.add('active');
+        isQuizMode = id === 'quiz';
+        document.body.classList.toggle('quiz-mode', isQuizMode);
+        if (isQuizMode) hideTooltip();
+      });
+    });
+
+    document.getElementById('btn-clip').addEventListener('click', function () {
+      isClipActive = !isClipActive; this.classList.toggle('active', isClipActive);
+      document.getElementById('clip-slider-wrap').classList.toggle('visible', isClipActive);
+      applyVisualModes();
+    });
+    document.getElementById('clip-slider').addEventListener('input', function () {
+      const val = parseFloat(this.value); clipPlane.constant = val;
+      document.getElementById('clip-val').textContent = `${Math.round(((val + 3.3) / 6.6) * 100)}%`;
+    });
+    document.getElementById('btn-trail').addEventListener('click', function () { isTrailActive = !isTrailActive; this.classList.toggle('active', isTrailActive); applyVisualModes(); });
+    document.getElementById('btn-wire').addEventListener('click', function () { isWireActive = !isWireActive; this.classList.toggle('active', isWireActive); applyVisualModes(); });
+    document.getElementById('btn-rotate').addEventListener('click', function () { controls.autoRotate = !controls.autoRotate; this.classList.toggle('active', controls.autoRotate); });
+    document.getElementById('btn-reset').addEventListener('click', () => { hideTooltip(); camGoalPos.copy(DEFAULT_CAM_POS); camGoalTarget.copy(DEFAULT_TARGET); camLerpActive = true; });
+    document.getElementById('tooltip-close').addEventListener('click', hideTooltip);
+    document.getElementById('mobile-panel-btn').addEventListener('click', () => document.getElementById('info-panel').classList.toggle('open'));
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (camLerpActive) {
+        camera.position.lerp(camGoalPos, 0.07);
+        controls.target.lerp(camGoalTarget, 0.07);
+        if (camera.position.distanceTo(camGoalPos) < 0.03) camLerpActive = false;
+      }
+      controls.update();
+      renderer.render(scene, camera);
+      updateHotspotsProjection();
+    }
+
+    window.onload = function () {
+      loadPhase(0);
+      animate();
+    };
+  </script>
+</body>
+</html>

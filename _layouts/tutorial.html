@@ -72,9 +72,14 @@
       const pageTitle = "{{ page.title }}";
       const pageUrl = window.location.href;
       const message = "Rekomendasi Media Ajar Interaktif:\n*" + pageTitle + "*\n\nBisa langsung dicoba di kelas atau diunduh gratis (bisa dibuka offline):\n" + pageUrl;
-      const waLink = "https://whatsapp.com" + encodeURIComponent(message);
-      window.open(waLink, '_blank');
+      
+      const params = new URLSearchParams();
+      params.append("text", message);
+      
+      const waUrl = "https://whatsapp.com" + "/send?" + params.toString();
+      window.open(waUrl, "_blank");
     }
+
   </script>
 
 </body>

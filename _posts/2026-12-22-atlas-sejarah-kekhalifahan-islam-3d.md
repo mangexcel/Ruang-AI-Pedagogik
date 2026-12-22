@@ -4,7 +4,7 @@ title: "Atlas Sejarah Kekhalifahan Islam 3D Interaktif (632 M – 1924 M)"
 date: 2026-12-22
 category: "Sejarah & PAI"
 app_file: "atlas-kekhalifahan-islam-3d.html"
-thumbnail: "thumb-islam.jpg"
+thumbnail: "thumb-islam.png"
 summary: "Media pembelajaran interaktif 3D yang memetakan 7 fase sejarah peradaban Kekhalifahan Islam dari masa Khulafaur Rasyidin hingga Utsmaniyah, lengkap dengan jejak ibu kota, fakta peradaban, dan kuis 3D."
 ---
 

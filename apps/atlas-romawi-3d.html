@@ -1,0 +1,4116 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atlas Sejarah Kekaisaran Romawi 3D Interaktif</title>
+
+  <!-- Tipografi Klasik Kekaisaran: Cinzel & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Import Map Three.js ES Module v0.160.0 -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-obsidian: #08090d;
+      --glass-bg: rgba(16, 14, 18, 0.78);
+      --glass-bg-strong: rgba(13, 11, 16, 0.92);
+      --glass-border: rgba(212, 164, 90, 0.28);
+      --glass-border-soft: rgba(255, 255, 255, 0.08);
+      --gold: #d4a45a;
+      --gold-bright: #f0c97e;
+      --gold-soft: rgba(212, 164, 90, 0.16);
+      --gold-glow: rgba(212, 164, 90, 0.45);
+      --crimson: #b82938;
+      --crimson-soft: rgba(184, 41, 56, 0.2);
+      --purple: #7c3f8c;
+      --cyan: #58a6c4;
+      --cyan-soft: rgba(88, 166, 196, 0.18);
+      --emerald: #4ade80;
+      --danger: #f87171;
+      --text-main: #f6f1e7;
+      --text-muted: #a69f96;
+      --text-dim: #736d65;
+      --panel-width: 392px;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-obsidian);
+      background-image:
+        radial-gradient(circle at 38% 42%, rgba(56, 26, 28, 0.36) 0%, rgba(16, 14, 20, 0.94) 55%, #07060a 100%);
+      color: var(--text-main);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Kanvas 3D Full-Bleed */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* Vignette museum halus */
+    .vignette-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(circle at 38% 50%, transparent 44%, rgba(5, 4, 8, 0.72) 100%);
+    }
+
+    /* Layer Pin Hotspot 2D yang diproyeksikan dari koordinat 3D */
+    #hotspots-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 6;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .hotspot-pin {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: opacity 0.25s ease, transform 0.2s ease;
+      outline: none;
+      padding: 4px;
+    }
+
+    .hotspot-pin.occluded {
+      opacity: 0.4;
+    }
+
+    .hotspot-pin.hidden-by-clip {
+      opacity: 0.12;
+      pointer-events: none;
+    }
+
+    .hotspot-dot {
+      position: relative;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(15, 11, 14, 0.9);
+      border: 1.8px solid var(--gold);
+      color: var(--gold-bright);
+      font-family: 'Cinzel', Georgia, serif;
+      font-weight: 700;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 14px rgba(212, 164, 90, 0.42), inset 0 0 8px rgba(184, 41, 56, 0.35);
+      transition: all 0.22s ease;
+    }
+
+    .hotspot-dot::after {
+      content: '';
+      position: absolute;
+      inset: -5px;
+      border-radius: 50%;
+      border: 1px solid rgba(212, 164, 90, 0.4);
+      animation: pinPulse 2.3s ease-out infinite;
+    }
+
+    @keyframes pinPulse {
+      0% { transform: scale(0.92); opacity: 0.8; }
+      100% { transform: scale(1.48); opacity: 0; }
+    }
+
+    .hotspot-pin:hover .hotspot-dot,
+    .hotspot-pin.active .hotspot-dot {
+      background: var(--gold);
+      color: #140d0a;
+      transform: scale(1.16);
+      box-shadow: 0 0 22px var(--gold-glow);
+    }
+
+    .hotspot-pin.quiz-correct .hotspot-dot {
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #08150c;
+      box-shadow: 0 0 20px rgba(74, 222, 128, 0.65);
+    }
+
+    .hotspot-pin.quiz-wrong .hotspot-dot {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #190808;
+      box-shadow: 0 0 20px rgba(248, 113, 113, 0.65);
+    }
+
+    .hotspot-label {
+      background: rgba(14, 11, 15, 0.9);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--glass-border);
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      opacity: 0;
+      transform: translateX(-6px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+    }
+
+    .hotspot-pin:hover .hotspot-label,
+    .hotspot-pin.active .hotspot-label {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    body.quiz-mode .hotspot-label {
+      display: none !important;
+    }
+
+    /* Tooltip / Kartu Detail Pin Aktif di Layar Kiri Bawah */
+    #hotspot-tooltip {
+      position: fixed;
+      left: 20px;
+      bottom: 88px;
+      z-index: 12;
+      width: min(340px, calc(100vw - 40px));
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62);
+      opacity: 0;
+      transform: translateY(14px);
+      pointer-events: none;
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #hotspot-tooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .tooltip-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .tooltip-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--gold);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .tooltip-close {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 19px;
+      line-height: 1;
+      padding: 2px 6px;
+    }
+
+    .tooltip-close:hover { color: var(--text-main); }
+
+    .tooltip-title {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .tooltip-latin {
+      font-size: 11.5px;
+      font-style: italic;
+      color: var(--cyan);
+      margin-bottom: 7px;
+    }
+
+    .tooltip-desc {
+      font-size: 12.5px;
+      line-height: 1.56;
+      color: #dfd8cc;
+    }
+
+    /* Header Museum Kiri Atas */
+    .museum-header {
+      position: fixed;
+      top: 16px;
+      left: 20px;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      max-width: calc(100vw - var(--panel-width) - 52px);
+      pointer-events: none;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .brand-block {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-md);
+      padding: 9px 15px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+    }
+
+    .brand-crest {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(184, 41, 56, 0.55), rgba(212, 164, 90, 0.25));
+      border: 1px solid rgba(212, 164, 90, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--gold-bright);
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-main);
+      line-height: 1.15;
+    }
+
+    .brand-subtitle {
+      font-size: 10.5px;
+      color: var(--gold);
+      letter-spacing: 0.05em;
+      margin-top: 2px;
+    }
+
+    /* Tombol Putar Kronologi */
+    .chrono-play-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--crimson-soft);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(184, 41, 56, 0.55);
+      color: #ffd7dc;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 9px 14px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .chrono-play-btn:hover {
+      background: rgba(184, 41, 56, 0.42);
+      border-color: var(--gold);
+    }
+
+    .chrono-play-btn.playing {
+      background: linear-gradient(135deg, rgba(212, 164, 90, 0.35), rgba(184, 41, 56, 0.35));
+      border-color: var(--gold-bright);
+      color: var(--gold-bright);
+      box-shadow: 0 0 18px rgba(212, 164, 90, 0.3);
+    }
+
+    /* Tombol Kontrol Audio & Narator Offline */
+    .audio-ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 13, 18, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 9px 13px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .audio-ctrl-btn:hover {
+      color: var(--text-main);
+      border-color: var(--gold);
+      background: rgba(212, 164, 90, 0.12);
+    }
+
+    .audio-ctrl-btn.active {
+      background: var(--gold-soft);
+      border-color: var(--gold-bright);
+      color: var(--gold-bright);
+      box-shadow: 0 0 16px rgba(212, 164, 90, 0.28);
+    }
+
+    .audio-ctrl-btn.speaking {
+      background: var(--cyan-soft);
+      border-color: rgba(88, 166, 196, 0.72);
+      color: #a8e4fb;
+      box-shadow: 0 0 18px rgba(88, 166, 196, 0.35);
+      animation: speakPulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes speakPulse {
+      0%, 100% { box-shadow: 0 0 10px rgba(88, 166, 196, 0.28); }
+      50% { box-shadow: 0 0 22px rgba(88, 166, 196, 0.62); }
+    }
+
+    .tooltip-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tooltip-speak-btn {
+      background: rgba(88, 166, 196, 0.14);
+      border: 1px solid rgba(88, 166, 196, 0.45);
+      color: #9be0fa;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tooltip-speak-btn:hover {
+      background: rgba(88, 166, 196, 0.3);
+      color: #ffffff;
+    }
+
+    /* Toast Status Audio / Narasi (pengganti alert()) */
+    #audio-toast {
+      position: fixed;
+      left: 50%;
+      top: 18px;
+      transform: translate(-50%, -18px);
+      z-index: 60;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--gold);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 999px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      max-width: min(460px, calc(100vw - 28px));
+      text-align: center;
+    }
+
+    #audio-toast.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* Strip Navigasi 7 Fase Sejarah */
+    .phase-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 2px 2px 6px;
+      pointer-events: auto;
+      scrollbar-width: none;
+    }
+
+    .phase-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .phase-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(15, 13, 18, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border-soft);
+      border-radius: 999px;
+      padding: 6px 12px;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .phase-chip:hover {
+      border-color: rgba(212, 164, 90, 0.5);
+      color: var(--text-main);
+      transform: translateY(-1px);
+    }
+
+    .phase-chip.active {
+      background: linear-gradient(135deg, rgba(184, 41, 56, 0.42), rgba(212, 164, 90, 0.24));
+      border-color: var(--gold);
+      color: var(--text-main);
+      box-shadow: 0 0 18px rgba(212, 164, 90, 0.26);
+    }
+
+    .chip-num {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    .chip-year {
+      font-size: 9.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .phase-chip.active .chip-year {
+      background: rgba(212, 164, 90, 0.25);
+      color: var(--gold-bright);
+    }
+
+    /* Hint Kontrol Mouse */
+    .controls-hint {
+      position: fixed;
+      left: 20px;
+      bottom: 24px;
+      z-index: 10;
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    /* Legenda Warna Peta Dinamis */
+    .map-legend {
+      position: fixed;
+      left: 20px;
+      top: 132px;
+      z-index: 10;
+      background: rgba(13, 11, 16, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-sm);
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      pointer-events: none;
+      max-width: 240px;
+    }
+
+    .legend-title {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--gold);
+      font-weight: 700;
+      margin-bottom: 1px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 10.5px;
+      color: #dcd5c9;
+    }
+
+    .legend-swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      flex-shrink: 0;
+    }
+
+    /* Toolbar Kontrol 3D di Bawah */
+    .toolbar-dock {
+      position: fixed;
+      bottom: 18px;
+      left: calc((100vw - var(--panel-width)) / 2);
+      transform: translateX(-50%);
+      z-index: 16;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      padding: 6px 11px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62);
+      max-width: calc(100vw - var(--panel-width) - 40px);
+    }
+
+    .tool-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 7px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .tool-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .tool-btn.active {
+      background: var(--gold-soft);
+      border-color: rgba(212, 164, 90, 0.58);
+      color: var(--gold-bright);
+      box-shadow: 0 0 14px rgba(212, 164, 90, 0.2);
+    }
+
+    .tool-btn.active-cyan {
+      background: var(--cyan-soft);
+      border-color: rgba(88, 166, 196, 0.6);
+      color: #96daf2;
+    }
+
+    .tool-divider {
+      width: 1px;
+      height: 22px;
+      background: rgba(255, 255, 255, 0.12);
+      flex-shrink: 0;
+    }
+
+    .clip-slider-wrap {
+      display: none;
+      align-items: center;
+      gap: 7px;
+      padding: 0 5px;
+    }
+
+    .clip-slider-wrap.visible {
+      display: flex;
+    }
+
+    .clip-slider-wrap input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 82px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 99px;
+      outline: none;
+    }
+
+    .clip-slider-wrap input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--gold);
+      cursor: pointer;
+      box-shadow: 0 0 8px var(--gold-glow);
+    }
+
+    .clip-val {
+      font-size: 10px;
+      color: var(--gold);
+      font-weight: 700;
+      min-width: 28px;
+      text-align: right;
+    }
+
+    /* Panel Edukasi & Kuis di Kanan */
+    .info-panel {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      bottom: 16px;
+      width: var(--panel-width);
+      z-index: 20;
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .panel-mobile-toggle {
+      display: none;
+      position: fixed;
+      top: 16px;
+      right: 14px;
+      z-index: 25;
+      background: var(--glass-bg-strong);
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .panel-header {
+      padding: 16px 20px 13px;
+      border-bottom: 1px solid var(--glass-border-soft);
+      background: linear-gradient(180deg, rgba(184, 41, 56, 0.16) 0%, rgba(212, 164, 90, 0.04) 65%, transparent 100%);
+    }
+
+    .meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .phase-badge {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(212, 164, 90, 0.55);
+      background: rgba(184, 41, 56, 0.25);
+      color: var(--gold-bright);
+    }
+
+    .status-badge {
+      font-size: 10.5px;
+      color: var(--cyan);
+      font-weight: 600;
+    }
+
+    .phase-name {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--text-main);
+      line-height: 1.2;
+    }
+
+    .phase-period {
+      font-size: 12.5px;
+      color: var(--gold);
+      font-weight: 600;
+      margin-top: 3px;
+      margin-bottom: 11px;
+    }
+
+    /* Linimasa Kekaisaran Romawi */
+    .timeline-box {
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      margin-bottom: 10px;
+    }
+
+    .timeline-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .timeline-top strong {
+      color: var(--gold);
+    }
+
+    .timeline-track {
+      position: relative;
+      height: 6px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #9e1f2c 0%, #d4a45a 32%, #5f7a68 55%, #7c3f8c 78%, #3c5d78 100%);
+    }
+
+    .timeline-span {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: rgba(255, 255, 255, 0.65);
+      border-radius: 99px;
+      box-shadow: 0 0 10px var(--gold-glow);
+      transition: left 0.4s ease, width 0.4s ease;
+    }
+
+    .timeline-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      color: var(--text-dim);
+      margin-top: 5px;
+      letter-spacing: 0.03em;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat-card {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+    }
+
+    .stat-label {
+      font-size: 9px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .stat-value {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-top: 2px;
+    }
+
+    /* Tab Navigasi Panel */
+    .panel-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid var(--glass-border-soft);
+      background: rgba(0, 0, 0, 0.25);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 11px 4px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    /* Daftar Dinasti & Kaisar Lengkap */
+    .emperor-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 13px;
+      position: sticky;
+      top: -15px;
+      z-index: 4;
+      background: rgba(14, 12, 16, 0.96);
+      padding: 10px 0 8px;
+      margin-top: -10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .emperor-search {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-sm);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 12px;
+      padding: 8px 11px;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .emperor-search::placeholder {
+      color: var(--text-dim);
+    }
+
+    .emperor-search:focus {
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 12px rgba(212, 164, 90, 0.22);
+    }
+
+    .emperor-filter-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .emperor-filter-pills {
+      display: flex;
+      gap: 5px;
+    }
+
+    .emperor-filter-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--glass-border-soft);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .emperor-filter-btn:hover {
+      color: var(--text-main);
+      border-color: rgba(212, 164, 90, 0.4);
+    }
+
+    .emperor-filter-btn.active {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+      color: var(--gold-bright);
+    }
+
+    .emperor-count {
+      font-size: 10px;
+      color: var(--cyan);
+      font-weight: 600;
+    }
+
+    .dynasty-block {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.025);
+      margin-bottom: 12px;
+      overflow: hidden;
+      transition: border-color 0.25s ease;
+    }
+
+    .dynasty-block.current-phase {
+      border-color: rgba(212, 164, 90, 0.58);
+      background: rgba(212, 164, 90, 0.04);
+      box-shadow: 0 0 18px rgba(212, 164, 90, 0.12);
+    }
+
+    .dynasty-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      background: rgba(0, 0, 0, 0.3);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .dynasty-title {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      line-height: 1.25;
+    }
+
+    .dynasty-span {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .dynasty-jump-btn {
+      flex-shrink: 0;
+      background: rgba(184, 41, 56, 0.24);
+      border: 1px solid rgba(212, 164, 90, 0.42);
+      color: var(--gold-bright);
+      font-family: inherit;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .dynasty-jump-btn:hover {
+      background: var(--gold);
+      color: #140d0a;
+    }
+
+    .dynasty-list {
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .emperor-card {
+      width: 100%;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      cursor: pointer;
+      font-family: inherit;
+      color: var(--text-main);
+      transition: all 0.2s ease;
+    }
+
+    .emperor-card:hover {
+      background: rgba(212, 164, 90, 0.08);
+      border-color: rgba(212, 164, 90, 0.36);
+    }
+
+    .emperor-card.expanded {
+      background: rgba(212, 164, 90, 0.11);
+      border-color: var(--gold);
+    }
+
+    .emperor-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .emperor-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .emperor-reign {
+      font-size: 10.5px;
+      color: var(--cyan);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .emperor-role {
+      font-size: 10.5px;
+      color: var(--gold);
+      font-style: italic;
+      margin-top: 2px;
+    }
+
+    .emperor-detail {
+      display: none;
+      margin-top: 7px;
+      padding-top: 7px;
+      border-top: 1px dashed rgba(212, 164, 90, 0.26);
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #ddd6ca;
+    }
+
+    .emperor-card.expanded .emperor-detail {
+      display: block;
+    }
+
+    .emperor-detail-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .emp-mini-btn {
+      background: rgba(88, 166, 196, 0.16);
+      border: 1px solid rgba(88, 166, 196, 0.42);
+      color: #9de0fa;
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .emp-mini-btn:hover {
+      background: rgba(88, 166, 196, 0.32);
+      color: #ffffff;
+    }
+
+    .empty-emperors {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12px;
+      padding: 20px 10px;
+      border: 1px dashed rgba(255, 255, 255, 0.14);
+      border-radius: var(--radius-sm);
+    }
+
+    .narrate-story-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(88, 166, 196, 0.1);
+      border: 1px solid rgba(88, 166, 196, 0.32);
+      border-radius: var(--radius-sm);
+      padding: 8px 11px;
+      margin-bottom: 13px;
+    }
+
+    .narrate-story-text {
+      font-size: 11px;
+      color: #c8e6f4;
+      line-height: 1.35;
+    }
+
+    .narrate-story-btn {
+      flex-shrink: 0;
+      background: rgba(88, 166, 196, 0.22);
+      border: 1px solid rgba(88, 166, 196, 0.55);
+      color: #e4f7ff;
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .narrate-story-btn:hover {
+      background: rgba(88, 166, 196, 0.4);
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+    }
+
+    .tab-btn.active {
+      color: var(--gold-bright);
+      border-bottom-color: var(--gold);
+      background: rgba(212, 164, 90, 0.08);
+    }
+
+    /* Isi Scrollable Panel */
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 15px 18px 20px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(212, 164, 90, 0.35) transparent;
+    }
+
+    .panel-body::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .panel-body::-webkit-scrollbar-thumb {
+      background: rgba(212, 164, 90, 0.35);
+      border-radius: 99px;
+    }
+
+    .tab-pane {
+      display: none;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .tab-pane.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Tokoh Kunci & Daftar Titik Peta */
+    .figures-title {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 7px;
+    }
+
+    .figures-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .figure-chip {
+      display: inline-flex;
+      flex-direction: column;
+      background: rgba(184, 41, 56, 0.16);
+      border: 1px solid rgba(212, 164, 90, 0.32);
+      border-radius: var(--radius-sm);
+      padding: 5px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+
+    .figure-chip small {
+      font-size: 9.5px;
+      font-weight: 500;
+      color: var(--gold);
+      margin-top: 1px;
+    }
+
+    .structure-item {
+      display: flex;
+      gap: 11px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      margin-bottom: 9px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .structure-item:hover {
+      border-color: rgba(212, 164, 90, 0.45);
+      background: rgba(212, 164, 90, 0.06);
+      transform: translateX(-2px);
+    }
+
+    .structure-item.active {
+      border-color: var(--gold);
+      background: rgba(212, 164, 90, 0.12);
+      box-shadow: 0 0 18px rgba(212, 164, 90, 0.16);
+    }
+
+    .struct-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(212, 164, 90, 0.16);
+      border: 1px solid var(--gold);
+      color: var(--gold-bright);
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .structure-item.active .struct-num {
+      background: var(--gold);
+      color: #140d0a;
+    }
+
+    .struct-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .struct-latin {
+      font-size: 10.5px;
+      font-style: italic;
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+
+    .struct-desc {
+      font-size: 11.8px;
+      line-height: 1.5;
+      color: #d4cdc1;
+    }
+
+    /* Narasi, Peninggalan & Catatan Bizantium */
+    .info-section {
+      margin-bottom: 14px;
+    }
+
+    .info-section h4 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 11.5px;
+      letter-spacing: 0.06em;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .info-section p {
+      font-size: 12.2px;
+      line-height: 1.6;
+      color: #ddd6ca;
+    }
+
+    .highlight-box {
+      background: linear-gradient(135deg, rgba(212, 164, 90, 0.13), rgba(14, 12, 18, 0.72));
+      border: 1px solid rgba(212, 164, 90, 0.36);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+      margin-top: 12px;
+    }
+
+    .highlight-box-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 5px;
+    }
+
+    .highlight-box p {
+      font-size: 11.8px;
+      line-height: 1.55;
+      color: #eee5d5;
+    }
+
+    .byzantium-note {
+      background: linear-gradient(135deg, rgba(124, 63, 140, 0.24), rgba(16, 13, 22, 0.8));
+      border: 1px solid rgba(196, 144, 214, 0.45);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+      margin-top: 12px;
+    }
+
+    .byzantium-note-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #e4b8f2;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 5px;
+    }
+
+    .byzantium-note p {
+      font-size: 11.8px;
+      line-height: 1.55;
+      color: #f0e4f5;
+    }
+
+    /* Kuis Peta 3D */
+    .quiz-score-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      margin-bottom: 13px;
+      font-size: 12px;
+    }
+
+    .quiz-score-bar strong {
+      color: var(--gold-bright);
+    }
+
+    .quiz-card {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(212, 164, 90, 0.3);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .quiz-progress {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+    }
+
+    .quiz-question {
+      font-size: 13px;
+      line-height: 1.55;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-bottom: 10px;
+    }
+
+    .quiz-hint {
+      font-size: 11px;
+      color: var(--gold-bright);
+      background: rgba(212, 164, 90, 0.11);
+      border-radius: 8px;
+      padding: 7px 10px;
+    }
+
+    .quiz-feedback {
+      border-radius: var(--radius-sm);
+      padding: 11px 12px;
+      font-size: 11.8px;
+      line-height: 1.5;
+      margin-bottom: 12px;
+      display: none;
+    }
+
+    .quiz-feedback.correct {
+      display: block;
+      background: rgba(74, 222, 128, 0.12);
+      border: 1px solid rgba(74, 222, 128, 0.45);
+      color: #dcfce7;
+    }
+
+    .quiz-feedback.wrong {
+      display: block;
+      background: rgba(248, 113, 113, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      color: #fee2e2;
+    }
+
+    .quiz-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--gold);
+      background: linear-gradient(135deg, rgba(212, 164, 90, 0.28), rgba(184, 41, 56, 0.2));
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 12.2px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .quiz-btn:hover {
+      background: var(--gold);
+      color: #140d0a;
+    }
+
+    /* Footer Navigasi Fase */
+    .phase-nav-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 11px 16px;
+      border-top: 1px solid var(--glass-border-soft);
+      background: rgba(0, 0, 0, 0.3);
+    }
+
+    .phase-nav-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--glass-border);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .phase-nav-btn:hover:not(:disabled) {
+      background: var(--gold-soft);
+      border-color: var(--gold-bright);
+      color: var(--gold-bright);
+    }
+
+    .phase-nav-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    /* Indikator Transisi Kaca */
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 7, 11, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+
+    #loading-overlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .loader-ring {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: 2px solid rgba(212, 164, 90, 0.16);
+      border-top-color: var(--gold);
+      animation: spin 0.9s linear infinite;
+      margin-bottom: 14px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loader-text {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      color: var(--gold-bright);
+    }
+
+    .loader-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      text-align: center;
+      padding: 0 20px;
+    }
+
+    /* Responsif Tablet & Mobile */
+    @media (max-width: 1024px) {
+      :root {
+        --panel-width: 0px;
+      }
+
+      .museum-header {
+        max-width: calc(100vw - 120px);
+        left: 12px;
+        top: 12px;
+      }
+
+      .map-legend {
+        display: none;
+      }
+
+      .panel-mobile-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .info-panel {
+        width: min(360px, calc(100vw - 24px));
+        top: 62px;
+        right: 12px;
+        bottom: 78px;
+        transform: translateX(calc(100% + 28px));
+      }
+
+      .info-panel.open {
+        transform: translateX(0);
+      }
+
+      .toolbar-dock {
+        left: 50%;
+        bottom: 12px;
+        max-width: calc(100vw - 20px);
+        overflow-x: auto;
+      }
+
+      .controls-hint {
+        display: none;
+      }
+
+      #hotspot-tooltip {
+        left: 12px;
+        bottom: 74px;
+      }
+
+      .audio-ctrl-btn,
+      .chrono-play-btn {
+        padding: 7px 10px;
+        font-size: 10.5px;
+      }
+
+      #audio-toast {
+        top: auto;
+        bottom: 66px;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Kanvas 3D Three.js -->
+  <div id="canvas-container"></div>
+  <div class="vignette-overlay"></div>
+
+  <!-- Layer Pin Hotspot 2D -->
+  <div id="hotspots-layer"></div>
+
+  <!-- Header & Strip Navigasi 7 Fase -->
+  <header class="museum-header">
+    <div class="brand-row">
+      <div class="brand-block">
+        <div class="brand-crest" aria-hidden="true">SPQR</div>
+        <div>
+          <div class="brand-title">ATLAS KEKAISARAN ROMAWI 3D</div>
+          <div class="brand-subtitle">7 Fase Sejarah · 27 SM – 476 M (Bizantium hingga 1453 M)</div>
+        </div>
+      </div>
+      <button class="chrono-play-btn" id="btn-autoplay" type="button" title="Putar urutan 7 fase secara otomatis">
+        ▶ Putar Kronologi
+      </button>
+      <button class="audio-ctrl-btn" id="btn-audio" type="button" title="Aktifkan/Matikan Efek Suara &amp; Atmosfer Museum (100% Offline Web Audio)">
+        🔇 Suara
+      </button>
+      <button class="audio-ctrl-btn" id="btn-narrate" type="button" title="Bacakan Ringkasan Fase Ini (Narator Offline Browser)">
+        🎙️ Narator
+      </button>
+    </div>
+
+    <nav class="phase-strip" id="phase-strip" aria-label="Pilih 7 Fase Kekaisaran Romawi"></nav>
+  </header>
+
+  <!-- Legenda Wilayah Dinamis -->
+  <div class="map-legend" id="map-legend" aria-label="Legenda Peta"></div>
+
+  <!-- Tombol Toggle Drawer Mobile -->
+  <button class="panel-mobile-toggle" id="mobile-panel-btn" type="button">
+    📜 Info Fase
+  </button>
+
+  <!-- Kartu Tooltip Hotspot Aktif -->
+  <div id="hotspot-tooltip" role="status" aria-live="polite">
+    <div class="tooltip-head">
+      <div class="tooltip-badge" id="tooltip-badge">PIN #1</div>
+      <div class="tooltip-actions">
+        <button class="tooltip-speak-btn" id="tooltip-speak-btn" type="button" title="Bacakan penjelasan titik ini">🔊 Baca</button>
+        <button class="tooltip-close" id="tooltip-close" type="button" aria-label="Tutup detail">&times;</button>
+      </div>
+    </div>
+    <div class="tooltip-title" id="tooltip-title">-</div>
+    <div class="tooltip-latin" id="tooltip-latin">-</div>
+    <div class="tooltip-desc" id="tooltip-desc">-</div>
+  </div>
+
+  <!-- Hint Kontrol Mouse -->
+  <div class="controls-hint">
+    <span>🖱️ Drag: Putar</span>
+    <span>·</span>
+    <span>Scroll: Zoom</span>
+    <span>·</span>
+    <span>Klik Pin: Zoom Kota</span>
+  </div>
+
+  <!-- Toolbar Kontrol 3D di Bawah -->
+  <div class="toolbar-dock" role="toolbar" aria-label="Kontrol 3D Peta Romawi">
+    <button class="tool-btn" id="btn-clip" type="button" title="Potong Stratigrafi Peta 3D (Cross-Section)">
+      🔪 Stratigrafi
+    </button>
+    <div class="clip-slider-wrap" id="clip-slider-wrap">
+      <input type="range" id="clip-slider" min="-3.1" max="3.1" step="0.02" value="0.2" aria-label="Posisi irisan stratigrafi" />
+      <span class="clip-val" id="clip-val">53%</span>
+    </div>
+    <div class="tool-divider"></div>
+    <button class="tool-btn" id="btn-xray" type="button" title="Mode Taktis / X-Ray (Sorot Jaringan Jalan Via Romana)">
+      🛣️ Taktis / X-Ray
+    </button>
+    <button class="tool-btn" id="btn-wire" type="button" title="Tampilan Wireframe Kontur">
+      🕸️ Wireframe
+    </button>
+    <button class="tool-btn active" id="btn-rotate" type="button" title="Putar Otomatis">
+      🔄 Auto-Rotate
+    </button>
+    <div class="tool-divider"></div>
+    <button class="tool-btn" id="btn-reset" type="button" title="Reset Kamera">
+      🎯 Reset
+    </button>
+  </div>
+
+  <!-- Panel Edukasi & Kuis di Kanan -->
+  <aside class="info-panel" id="info-panel" aria-label="Panel Edukasi Sejarah Kekaisaran Romawi">
+    <div class="panel-header">
+      <div class="meta-row">
+        <span class="phase-badge" id="ui-phase-badge">FASE I</span>
+        <span class="status-badge" id="ui-status-badge">Awal Pax Romana</span>
+      </div>
+      <h1 class="phase-name" id="ui-phase-name">Awal Kekaisaran &amp; Dinasti Julio-Claudian</h1>
+      <div class="phase-period" id="ui-phase-period">27 SM – 68 M</div>
+
+      <div class="timeline-box">
+        <div class="timeline-top">
+          <span>Linimasa Kekaisaran</span>
+          <strong id="ui-span-label">95 Tahun</strong>
+        </div>
+        <div class="timeline-track">
+          <div class="timeline-span" id="timeline-span" style="left: 0%; width: 19%;"></div>
+        </div>
+        <div class="timeline-labels">
+          <span>27 SM</span>
+          <span>180 M</span>
+          <span>395 M</span>
+          <span>476 M</span>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Ibu Kota Utama</div>
+          <div class="stat-value" id="ui-capital">Roma</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Wilayah / Status</div>
+          <div class="stat-value" id="ui-area">±3,4 juta km²</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-tabs">
+      <button class="tab-btn active" data-tab="locations" type="button">Peta</button>
+      <button class="tab-btn" data-tab="story" type="button">Narasi</button>
+      <button class="tab-btn" data-tab="emperors" type="button">Kaisar</button>
+      <button class="tab-btn" data-tab="quiz" type="button">Kuis 3D</button>
+    </div>
+
+    <div class="panel-body">
+      <div class="tab-pane active" id="tab-locations"></div>
+      <div class="tab-pane" id="tab-story"></div>
+      <div class="tab-pane" id="tab-emperors"></div>
+      <div class="tab-pane" id="tab-quiz">
+        <div class="quiz-score-bar">
+          <span>Skor: <strong id="quiz-score">0</strong></span>
+          <span>Benar: <strong id="quiz-correct" style="color:var(--emerald)">0</strong></span>
+          <span>Salah: <strong id="quiz-wrong" style="color:var(--danger)">0</strong></span>
+        </div>
+        <div class="quiz-card">
+          <div class="quiz-progress" id="quiz-progress">SOAL 1 DARI 5</div>
+          <div class="quiz-question" id="quiz-question">Memuat pertanyaan...</div>
+          <div class="quiz-hint">💡 Putar peta lalu klik langsung <strong>pin bernomor (1–5)</strong> di lokasi 3D yang tepat!</div>
+        </div>
+        <div class="quiz-feedback" id="quiz-feedback"></div>
+        <button class="quiz-btn" id="quiz-next-btn" type="button" style="display:none;">Soal Berikutnya →</button>
+      </div>
+    </div>
+
+    <div class="phase-nav-row">
+      <button class="phase-nav-btn" id="btn-prev-phase" type="button">← Fase Sebelumnya</button>
+      <button class="phase-nav-btn" id="btn-next-phase" type="button">Fase Berikutnya →</button>
+    </div>
+  </aside>
+
+  <!-- Indikator Transisi Kaca -->
+  <div id="loading-overlay" class="visible">
+    <div class="loader-ring"></div>
+    <div class="loader-text" id="loader-title">MEMETAKAN MARE NOSTRUM...</div>
+    <div class="loader-sub">Menyusun relief 3D, jaringan Via Romana &amp; monumen bersejarah</div>
+  </div>
+
+  <!-- Toast Status Audio / Narator (Ramah UI, tanpa alert) -->
+  <div id="audio-toast" role="status" aria-live="polite"></div>
+
+  <!-- =========================================================
+       ENGINE 3D THREE.JS (PROSEDURAL MANDIRI v0.160.0)
+       ========================================================= -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    /* -----------------------------------------------------------
+       1. SISTEM KOORDINAT PETA (LON/LAT -> DUNIA 3D & KANVAS 2D)
+       ----------------------------------------------------------- */
+    const LON_MIN = -11.0;
+    const LON_MAX = 47.0;
+    const LAT_MIN = 25.0;
+    const LAT_MAX = 58.0;
+
+    const MAP_W = 5.9;
+    const MAP_D = 3.85;
+    const CW = 2048;
+    const CH = 1336;
+    const BASE_Y = -0.35; // Posisi permukaan meja peta di tengah ruang
+
+    const CAMERA_FOV = 34;
+    const DEFAULT_CAM_POS = new THREE.Vector3(-0.3, 4.95, 6.25);
+    const DEFAULT_TARGET = new THREE.Vector3(0.0, BASE_Y, 0.05);
+
+    function lonLatToUV(lon, lat) {
+      const u = (lon - LON_MIN) / (LON_MAX - LON_MIN);
+      const v = 1 - (lat - LAT_MIN) / (LAT_MAX - LAT_MIN);
+      return { u, v };
+    }
+
+    function lonLatToCanvas(lon, lat) {
+      const { u, v } = lonLatToUV(lon, lat);
+      return [u * CW, v * CH];
+    }
+
+    function lonLatToWorld(lon, lat, yOffset = 0) {
+      const { u, v } = lonLatToUV(lon, lat);
+      return new THREE.Vector3(
+        (u - 0.5) * MAP_W,
+        BASE_Y + yOffset,
+        (v - 0.5) * MAP_D
+      );
+    }
+
+    /* -----------------------------------------------------------
+       2. DATA 7 FASE SEJARAH KEKAISARAN ROMAWI
+       (Sesuai draf pengguna, dilengkapi detail akademik & koordinat)
+       ----------------------------------------------------------- */
+    const PHASES = [
+      {
+        id: 'fase-1',
+        roman: 'I',
+        shortTitle: 'Julio-Claudian',
+        yearShort: '27 SM–68 M',
+        name: 'Awal Kekaisaran & Dinasti Julio-Claudian',
+        period: '27 SM – 68 M',
+        spanLabel: '95 Tahun',
+        timelineLeft: 0,
+        timelineWidth: 19,
+        status: 'Awal Pax Romana',
+        capital: 'Roma',
+        area: '±3,4 juta km²',
+        camPos: [0.0, 4.85, 6.2],
+        figures: [
+          { name: 'Augustus', role: 'Pendiri (27 SM–14 M)' },
+          { name: 'Tiberius', role: '14–37 M' },
+          { name: 'Caligula', role: '37–41 M' },
+          { name: 'Claudius', role: '41–54 M' },
+          { name: 'Nero', role: '54–68 M' }
+        ],
+        summary: 'Setelah perang saudara panjang mengakhiri Republik Romawi, Octavianus menerima gelar "Augustus" dari Senat pada tahun 27 SM. Periode ini menjadi fondasi sistem pemerintahan kekaisaran (Principatus), konsolidasi penuh di sekeliling Laut Mediterania (Mare Nostrum), serta dimulainya dua abad kedamaian dan stabilitas relatif yang disebut Pax Romana.',
+        storyDetail: 'Augustus merapikan administrasi provinsi, membentuk pasukan tetap profesional, dan mendirikan Garda Praetoria. Penerusnya memperluas wilayah ke Britannia (Claudius, 43 M) meski stabilitas politik terguncang oleh pemerintahan eksentrik Caligula dan kebakaran besar Roma (64 M) pada era Nero.',
+        legacy: 'Banyak hukum sipil, sistem pajak sensus, standar mata uang Denarius, serta jaringan jalan pos negara (Cursus Publicus) yang dirintis pada masa Augustus tetap dipakai selama berabad-abad.',
+        legend: [
+          { color: '#a82230', label: 'Kekaisaran Romawi Inti' },
+          { color: '#d48d46', label: 'Ekspansi Awal (Britannia & Galia)' },
+          { color: '#f0c97e', label: 'Jalur Laut Mare Nostrum' }
+        ],
+        territories: [
+          {
+            color: 'rgba(168, 34, 48, 0.78)',
+            stroke: '#f0c97e',
+            pts: [
+              [-9.5,37],[-9,43],[-1.5,43.5],[-4.8,48.4],[2.5,51],[6.2,52],[8.8,48.8],[13.5,47.6],[19,46],[23,44.2],[28.8,42.5],[28.5,40.8],[32,41.8],[37,41.2],[38.5,37],[36.5,31.2],[34.5,29.5],[31.5,27],[26,28.5],[20,30.5],[12,31],[9,32.5],[2,33],[-5.8,33.5],[-9.5,35]
+            ]
+          },
+          {
+            color: 'rgba(212, 141, 70, 0.75)',
+            stroke: '#ffe3a8',
+            pts: [[-5.6,50.0],[1.8,51.2],[1.4,53.2],[-3.2,53.5],[-5.0,51.5]]
+          }
+        ],
+        arrows: [
+          { from: [12.5, 41.9], to: [-0.1, 51.5], color: 0xf0c97e, label: 'Invasi Claudius' },
+          { from: [20.75, 38.95], to: [29.9, 31.2], color: 0xe68452, label: 'Ekspansi Mesir' }
+        ],
+        activeMonuments: ['roma', 'alexandria', 'britannia'],
+        hotspots: [
+          { id: 1, name: 'Roma (Caput Mundi)', latin: 'Forum Romanum & Palatinus', lon: 12.5, lat: 41.9, desc: 'Pusat transisi dari Republik ke Kekaisaran saat Senat menganugerahkan gelar Augustus pada 27 SM. Dimulainya program pembangunan marmer besar-besaran.' },
+          { id: 2, name: 'Actium', latin: 'Pugna Actiaca (31 SM)', lon: 20.75, lat: 38.95, desc: 'Pertempuran laut penentu di pantai barat Yunani saat Octavianus mengalahkan armada Marcus Antonius dan Cleopatra VII.' },
+          { id: 3, name: 'Alexandria (Mesir)', latin: 'Aegyptus Provincia', lon: 29.9, lat: 31.2, desc: 'Dianeksasi pada 30 SM menjadi provinsi pribadi Kaisar; lumbung gandum utama yang menjamin pasokan pangan rakyat Roma.' },
+          { id: 4, name: 'Britannia Selatan', latin: 'Camulodunum / Londinium', lon: -0.1, lat: 51.5, desc: 'Pada 43 M, Kaisar Claudius mengirim 4 legiun menyeberangi Selat Inggris, menaklukkan bagian selatan pulau dan mendirikan kota Londinium.' },
+          { id: 5, name: 'Garis Sungai Rhein', latin: 'Limes Rhenanus', lon: 8.2, lat: 51.3, desc: 'Pasca bencana Hutan Teutoburg (9 M) yang menghancurkan 3 legiun Romawi, Augustus menetapkan Sungai Rhein sebagai batas utara.' }
+        ]
+      },
+      {
+        id: 'fase-2',
+        roman: 'II',
+        shortTitle: 'Dinasti Flavian',
+        yearShort: '69–96 M',
+        name: 'Dinasti Flavian & Ekspansi Wilayah',
+        period: '69 M – 96 M',
+        spanLabel: '27 Tahun',
+        timelineLeft: 19,
+        timelineWidth: 8,
+        status: 'Pemulihan & Monumen',
+        capital: 'Roma',
+        area: '±4,1 juta km²',
+        camPos: [0.4, 4.75, 6.0],
+        figures: [
+          { name: 'Vespasianus', role: '69–79 M' },
+          { name: 'Titus', role: '79–81 M' },
+          { name: 'Domitianus', role: '81–96 M' }
+        ],
+        summary: 'Setelah Nero bunuh diri, kekaisaran mengalami perang saudara singkat yang dikenal sebagai "Tahun Empat Kaisar" (69 M). Jenderal Vespasianus berhasil memulihkan ketertiban, menstabilkan keuangan negara, serta mendirikan Dinasti Flavian bersama kedua putranya, Titus dan Domitianus.',
+        storyDetail: 'Periode ini menandai kebangkitan arsitektur publik: Colosseum (Amphitheatrum Flavium) dibangun untuk rakyat menggantikan tanah bekas istana pribadi Nero. Secara militer, pengaruh Romawi ditegakkan penuh di Yudea (kejatuhan Yerusalem 70 M), meluas ke dataran tinggi Britannia, serta diperkuat oleh sistem benteng batu-kayu di perbatasan Jermanik.',
+        legacy: 'Colosseum menjadi ikon teknik sipil dan beton Romawi terbesar sepanjang masa. Pada era ini pula gunung Vesuvius meletus (79 M) dan mengawetkan bukti kehidupan kota Romawi sehari-hari di Pompeii.',
+        legend: [
+          { color: '#b52e3a', label: 'Kekaisaran Romawi Stabil' },
+          { color: '#d99938', label: 'Wilayah Konsolidasi (Britannia/Yudea)' },
+          { color: '#f5d27a', label: 'Garis Benteng Limes Germanicus' }
+        ],
+        territories: [
+          {
+            color: 'rgba(181, 46, 58, 0.78)',
+            stroke: '#f0c97e',
+            pts: [
+              [-9.5,37],[-9,43],[-1.5,43.5],[-4.8,48.4],[2.5,51],[6.2,52],[9.4,49.8],[13.5,47.8],[19.5,46.2],[26,44.4],[29.5,43.2],[29,40.8],[33,41.8],[39,41.2],[39.5,37],[36.8,31.2],[35.2,29],[31.5,27],[26,28.5],[20,30.5],[12,31],[9,32.5],[2,33],[-5.8,33.5],[-9.5,35]
+            ]
+          },
+          {
+            color: 'rgba(217, 153, 56, 0.8)',
+            stroke: '#ffe3a8',
+            pts: [[-5.6,50.0],[1.8,51.2],[0.8,54.8],[-2.5,56.8],[-4.5,55.5],[-5.0,51.5]]
+          }
+        ],
+        arrows: [
+          { from: [12.5, 41.9], to: [35.2, 31.8], color: 0xf5c86b, label: 'Kampanye Yudea' },
+          { from: [-0.1, 51.5], to: [-3.2, 56.5], color: 0xf5c86b, label: 'Ekspansi Caledonia' }
+        ],
+        activeMonuments: ['roma', 'alexandria', 'britannia'],
+        hotspots: [
+          { id: 1, name: 'Colosseum, Roma', latin: 'Amphitheatrum Flavium', lon: 12.5, lat: 41.9, desc: 'Amfiteater raksasa berkapasitas ±50.000 penonton yang dimulai Vespasianus (72 M) dan diresmikan Titus pada tahun 80 M dengan perayaan 100 hari.' },
+          { id: 2, name: 'Yerusalem / Yudea', latin: 'Iudaea Capta (70 M)', lon: 35.2, lat: 31.8, desc: 'Titus memadamkan pemberontakan Yahudi Pertama dan merebut Yerusalem pada 70 M; rampasan perangnya turut mendanai pembangunan Colosseum.' },
+          { id: 3, name: 'Pompeii & Vesuvius', latin: 'Eruptio Vesuvii (79 M)', lon: 14.5, lat: 40.75, desc: 'Bencana letusan Gunung Vesuvius pada masa Titus menimbun kota Pompeii dan Herculaneum dengan abu vulkanik tebal.' },
+          { id: 4, name: 'Britannia Utara', latin: 'Mons Graupius (83 M)', lon: -3.2, lat: 56.7, desc: 'Gubernur Agricola memperluas kontrol Romawi hingga perbatasan Skotlandia modern (Caledonia) di masa Domitianus.' },
+          { id: 5, name: 'Limes Germanicus', latin: 'Agri Decumates', lon: 8.8, lat: 49.9, desc: 'Domitianus membangun jaringan menara pengawas, parit, dan benteng penghubung Sungai Rhein ke Danube untuk menangkal serbuan suku Jermanik.' }
+        ]
+      },
+      {
+        id: 'fase-3',
+        roman: 'III',
+        shortTitle: 'Lima Kaisar Baik',
+        yearShort: '96–180 M',
+        name: 'Lima Kaisar Baik & Puncak Kejayaan',
+        period: '96 M – 180 M',
+        spanLabel: '84 Tahun',
+        timelineLeft: 27,
+        timelineWidth: 16,
+        status: 'Ekspansi Maksimum',
+        capital: 'Roma',
+        area: '±5,0 juta km²',
+        camPos: [0.3, 4.9, 6.45],
+        figures: [
+          { name: 'Nerva', role: '96–98 M' },
+          { name: 'Trajanus', role: '98–117 M' },
+          { name: 'Hadrianus', role: '117–138 M' },
+          { name: 'Antoninus Pius', role: '138–161 M' },
+          { name: 'Marcus Aurelius', role: '161–180 M' }
+        ],
+        summary: 'Dikenal sebagai puncak keemasan Kekaisaran Romawi, sistem pewarisan takhta dilakukan melalui adopsi tokoh paling kompeten, bukan hubungan darah. Di bawah Kaisar Trajanus pada 117 M, wilayah Romawi mencapai bentangan terluasnya sepanjang sejarah: dari Britannia hingga Teluk Persia.',
+        storyDetail: 'Setelah ekspansi agresif Trajanus ke Dacia dan Parthia, Hadrianus memilih strategi konsolidasi defensif—membangun Tembok Hadrianus di Inggris. Masa damai Antoninus Pius dilanjutkan ujian berat perang perbatasan dan wabah Antonine pada masa kaisar filsuf Marcus Aurelius.',
+        legacy: 'Arsitektur monumental seperti kubah beton tanpa tulang Pantheon di Roma, Forum Trajanus, sistem saluran air (akueduk) di seluruh Eropa, serta tulisan filsafat Stoik "Meditations" karya Marcus Aurelius.',
+        legend: [
+          { color: '#c42934', label: 'Batas Terluas Kekaisaran (117 M)' },
+          { color: '#e6ae4c', label: 'Penaklukan Trajanus (Dacia & Timur)' },
+          { color: '#f5e1a8', label: 'Tembok Hadrianus & Pertahanan' }
+        ],
+        territories: [
+          {
+            color: 'rgba(196, 41, 52, 0.8)',
+            stroke: '#f0c97e',
+            pts: [
+              [-9.5,37],[-9,43],[-1.5,43.5],[-4.8,48.4],[2.5,51],[6.2,52],[9.5,50],[13.5,48],[19,47.5],[24,47.5],[29.5,45],[29,40.8],[34,42],[41.5,42],[44.8,37.8],[46.2,32.5],[45.5,30.5],[38.5,29.5],[35.5,28],[31.5,27],[26,28.5],[20,30.5],[12,31],[9,32.5],[2,33],[-5.8,33.5],[-9.5,35]
+            ]
+          },
+          {
+            color: 'rgba(230, 174, 76, 0.72)',
+            stroke: '#ffe3a8',
+            pts: [[21.5,45.0],[24.5,47.3],[27.5,45.6],[24.0,43.9]]
+          },
+          {
+            color: 'rgba(230, 174, 76, 0.76)',
+            stroke: '#ffe3a8',
+            pts: [[37.5,38.0],[42.5,40.2],[45.8,33.2],[44.5,30.8],[38.2,32.5]]
+          },
+          {
+            color: 'rgba(196, 41, 52, 0.8)',
+            stroke: '#f0c97e',
+            pts: [[-5.6,50.0],[1.8,51.2],[0.5,54.8],[-3.0,55.2],[-5.0,51.5]]
+          }
+        ],
+        arrows: [
+          { from: [12.5, 41.9], to: [22.8, 45.5], color: 0xf7d070, label: 'Dacia' },
+          { from: [36.0, 36.2], to: [44.6, 33.1], color: 0xf7d070, label: 'Parthia/Ctesiphon' }
+        ],
+        activeMonuments: ['roma', 'hadrian', 'alexandria'],
+        hotspots: [
+          { id: 1, name: 'Tembok Hadrianus', latin: 'Vallum Hadriani (122 M)', lon: -2.4, lat: 55.0, desc: 'Benteng batu sepanjang ±117 km melintasi Britannia utara yang menandai batas pertahanan permanen dunia Romawi terhadap suku-suku utara.' },
+          { id: 2, name: 'Dacia (Rumania)', latin: 'Dacia Traiana (106 M)', lon: 22.8, lat: 45.5, desc: 'Kerajaan kaya tambang emas dan perak yang ditaklukkan Kaisar Trajanus; kemenangannya diukir detail pada Tiang Trajanus di Roma.' },
+          { id: 3, name: 'Ctesiphon (Mesopotamia)', latin: 'Expeditio Parthica (116 M)', lon: 44.6, lat: 33.1, desc: 'Ibu kota musim dingin Kekaisaran Parthia yang berhasil direbut Trajanus, menandai titik ekspansi terjauh Romawi ke arah timur.' },
+          { id: 4, name: 'Pantheon & Roma', latin: 'Pantheon (Hadrianus)', lon: 12.5, lat: 41.9, desc: 'Jantung budaya, perdagangan, dan ekonomi kekaisaran; kubah beton Pantheon (~125 M) hingga kini masih menjadi kubah beton tak bertulang terbesar di dunia.' },
+          { id: 5, name: 'Carnuntum (Front Danube)', latin: 'Castra Legionis', lon: 16.9, lat: 48.1, desc: 'Markas besar Marcus Aurelius saat menahan invasi suku Marcomanni & Quadi, sekaligus tempat ia menulis karya filsafat terkenalnya, Meditations.' }
+        ]
+      },
+      {
+        id: 'fase-4',
+        roman: 'IV',
+        shortTitle: 'Krisis Abad III',
+        yearShort: '235–284 M',
+        name: 'Krisis Abad Ketiga',
+        period: '235 M – 284 M',
+        spanLabel: '49 Tahun',
+        timelineLeft: 43,
+        timelineWidth: 16,
+        status: 'Terpecah Tiga Bagian',
+        capital: 'Roma (Multisenter)',
+        area: 'Hampir Runtuh',
+        camPos: [0.2, 4.9, 6.45],
+        figures: [
+          { name: 'Kaisar-Kaisar Barak', role: '26+ Penguasa Militer' },
+          { name: 'Postumus', role: 'Kekaisaran Galik' },
+          { name: 'Ratu Zenobia', role: 'Kekaisaran Palmyra' },
+          { name: 'Aurelianus', role: 'Restitutor Orbis (270–275)' }
+        ],
+        summary: 'Selama hampir 50 tahun, kekaisaran berada di tepi kehancuran total. Lebih dari 26 jenderal militer ("kaisar barak") saling menggulingkan, inflasi meroket, wabah Cyprian melanda, sementara perbatasan digempur bersamaan oleh suku Jermanik dan Kekaisaran Sasaniyah (Persia).',
+        storyDetail: 'Pada titik terparah (260–274 M), kekaisaran terpecah menjadi tiga negara merdeka: Kekaisaran Galik di barat, Kekaisaran Romawi Inti di tengah, dan Kekaisaran Palmyra di timur. Kaisar Aurelianus berhasil menyatukan kembali seluruh wilayah dalam lima tahun dan membangun Tembok Aurelianus di Roma.',
+        legacy: 'Krisis ini mengakhiri era Principatus yang terbuka dan memaksa militerisasi kekaisaran—membuka jalan bagi reformasi drastis Diokletianus.',
+        legend: [
+          { color: '#2f825f', label: 'Kekaisaran Galik (260–274 M)' },
+          { color: '#8f303a', label: 'Romawi Inti (Tersisa)' },
+          { color: '#39808a', label: 'Kekaisaran Palmyra (Zenobia)' },
+          { color: '#ff6b57', label: 'Serangan Jermanik & Sasaniyah' }
+        ],
+        territories: [
+          // Kekaisaran Galik (Barat)
+          {
+            color: 'rgba(47, 130, 95, 0.8)',
+            stroke: '#8ef2c0',
+            pts: [[-9.5,37],[-9,43],[-1.5,43.5],[-4.8,48.4],[2.5,51],[6.2,52],[7.5,47],[6.5,43.5],[0.5,42],[-2,36.5],[-9.5,35.5]]
+          },
+          {
+            color: 'rgba(47, 130, 95, 0.8)',
+            stroke: '#8ef2c0',
+            pts: [[-5.6,50.0],[1.8,51.2],[0.5,54.8],[-3.0,55.2],[-5.0,51.5]]
+          },
+          // Romawi Inti (Tengah)
+          {
+            color: 'rgba(143, 48, 58, 0.82)',
+            stroke: '#f0b2a8',
+            pts: [[6.5,43.5],[7.5,47],[13.5,47.8],[19,46.2],[25,44.2],[29,43.2],[28.8,40.8],[29,37],[25,36],[17,37],[12,31],[9,32.5],[2,33],[-2,36.5],[0.5,42]]
+          },
+          // Kekaisaran Palmyra (Timur)
+          {
+            color: 'rgba(57, 128, 138, 0.82)',
+            stroke: '#88e7f2',
+            pts: [[29,37],[28.8,40.8],[33,41.8],[38.5,41],[40,37.5],[38.5,31.5],[35.2,29],[31.5,27],[26,28.5],[24,33]]
+          }
+        ],
+        arrows: [
+          { from: [12.0, 52.8], to: [9.0, 46.5], color: 0xff6b57, label: 'Invasi Alamanni' },
+          { from: [28.0, 49.0], to: [24.0, 42.2], color: 0xff6b57, label: 'Serangan Goth' },
+          { from: [45.0, 35.0], to: [38.8, 37.1], color: 0xff8a3d, label: 'Kekaisaran Sasaniyah' }
+        ],
+        activeMonuments: ['roma', 'palmyra', 'hadrian', 'alexandria'],
+        hotspots: [
+          { id: 1, name: 'Trier (Kekaisaran Galik)', latin: 'Augusta Treverorum', lon: 6.64, lat: 49.75, desc: 'Ibu kota negara pecahan Barat pimpinan Jenderal Postumus (260–274 M) yang menaungi Britannia, Galia, dan Hispania.' },
+          { id: 2, name: 'Palmyra (Sempalan Timur)', latin: 'Imperium Palmyrenum', lon: 38.27, lat: 34.55, desc: 'Kota dagang oasis makmur di Suriah; Ratu Zenobia memisahkan Suriah, Levant, Anatolia, hingga Mesir dari kendali Roma.' },
+          { id: 3, name: 'Edessa (Perbatasan Sasaniyah)', latin: 'Pugna Edessena (260 M)', lon: 38.8, lat: 37.16, desc: 'Bencana militer terbesar era Krisis: Kaisar Valerianus dikalahkan dan ditawan hidup-hidup oleh Raja Shapur I dari Persia Sasaniyah.' },
+          { id: 4, name: 'Tembok Aurelianus, Roma', latin: 'Muri Aureliani (271 M)', lon: 12.5, lat: 41.9, desc: 'Pertama kalinya dalam berabad-abad kota Roma terpaksa membangun tembok pertahanan raksasa sepanjang 19 km karena ancaman langsung suku Jermanik.' },
+          { id: 5, name: 'Sirmium (Front Danube)', latin: 'Kaisar-Kaisar Barak', lon: 19.6, lat: 44.97, desc: 'Pusat militer Balkan tempat banyak jenderal berdarah Illyria—seperti Aurelianus—mengambil alih kekuasaan untuk menyelamatkan perbatasan.' }
+        ]
+      },
+      {
+        id: 'fase-5',
+        roman: 'V',
+        shortTitle: 'Tetrarki',
+        yearShort: '284–305 M',
+        name: 'Reformasi & Pembagian Wilayah / Tetrarki',
+        period: '284 M – 305 M',
+        spanLabel: '21 Tahun',
+        timelineLeft: 59,
+        timelineWidth: 9,
+        status: '4 Penguasa Bersama',
+        capital: '4 Ibu Kota Regional',
+        area: 'Stabilitas Baru',
+        camPos: [0.25, 4.9, 6.2],
+        figures: [
+          { name: 'Diokletianus', role: 'Augustus Timur' },
+          { name: 'Maximianus', role: 'Augustus Barat' },
+          { name: 'Galerius', role: 'Caesar Timur' },
+          { name: 'Konstantius Chlorus', role: 'Caesar Barat' }
+        ],
+        summary: 'Menyadari bahwa satu orang kaisar tidak lagi sanggup mengelola wilayah sebesar Laut Mediterania beserta seluruh ancaman perbatasannya, Diokletianus melakukan reformasi administratif terbesar dalam sejarah Romawi: membentuk sistem Tetrarki ("pemerintahan empat orang").',
+        storyDetail: 'Kekaisaran dibagi menjadi Barat dan Timur, masing-masing dipimpin seorang Kaisar Senior (Augustus) dan seorang Kaisar Junior (Caesar). Keempatnya memerintah dari kota-kota strategis dekat perbatasan, bukan dari Roma! Diokletianus juga mereformasi pajak, birokrasi sipil, serta menerbitkan dekrit batas harga barang (301 M).',
+        legacy: 'Sistem pembagian Barat–Timur oleh Diokletianus meletakkan kerangka lahirnya Kekaisaran Bizantium. Pada 305 M, ia menjadi satu-satunya Kaisar Romawi yang turun takhta dengan sukarela menuju istana pensiunnya di Split.',
+        legend: [
+          { color: '#2b7a78', label: 'Konstantius (Trier — Barat)' },
+          { color: '#c48935', label: 'Maximianus (Milan — Barat)' },
+          { color: '#5c4b9e', label: 'Galerius (Sirmium — Timur)' },
+          { color: '#9e2636', label: 'Diokletianus (Nicomedia — Timur)' }
+        ],
+        territories: [
+          // Konstantius Chlorus (Gallia/Britannia/Hispania)
+          {
+            color: 'rgba(43, 122, 120, 0.8)',
+            stroke: '#8ef5ea',
+            pts: [[-9.5,37],[-9,43],[-1.5,43.5],[-4.8,48.4],[2.5,51],[6.2,52],[7.8,47.5],[7.2,43.8],[0.5,42],[-1,36.5],[-9.5,35.5]]
+          },
+          {
+            color: 'rgba(43, 122, 120, 0.8)',
+            stroke: '#8ef5ea',
+            pts: [[-5.6,50.0],[1.8,51.2],[0.5,54.8],[-3.0,55.2],[-5.0,51.5]]
+          },
+          // Maximianus (Italia/Afrika)
+          {
+            color: 'rgba(196, 137, 53, 0.8)',
+            stroke: '#ffe3a8',
+            pts: [[7.2,43.8],[7.8,47.5],[13.5,47.8],[17.8,44.5],[17,36.5],[15,31],[9,32.5],[2,33],[-1,36.5],[0.5,42]]
+          },
+          // Galerius (Illyricum/Balkan/Yunani)
+          {
+            color: 'rgba(92, 75, 158, 0.82)',
+            stroke: '#c9b8ff',
+            pts: [[13.5,47.8],[19,46.2],[25,44.2],[29,43.2],[28.8,40.8],[26,37.8],[20.5,36],[17.8,44.5]]
+          },
+          // Diokletianus (Timur: Anatolia/Levant/Mesir)
+          {
+            color: 'rgba(158, 38, 54, 0.84)',
+            stroke: '#ffb8be',
+            pts: [[26,37.8],[28.8,40.8],[33,41.8],[39,41.2],[39.8,37],[36.8,31.2],[35.2,29],[31.5,27],[26,28.5],[20.5,30.5],[17,36.5]]
+          }
+        ],
+        arrows: [],
+        activeMonuments: ['trier', 'milan', 'sirmium', 'nicomedia', 'roma'],
+        hotspots: [
+          { id: 1, name: 'Nicomedia (Diokletianus)', latin: 'Caput Orientis', lon: 29.9, lat: 40.77, desc: 'Ibu kota Augustus Timur dekat Selat Bosporus. Pusat reformasi birokrasi, pajak tanah baru, serta penerbitan Edict on Maximum Prices (301 M).' },
+          { id: 2, name: 'Mediolanum / Milan', latin: 'Sedes Maximiani', lon: 9.19, lat: 45.46, desc: 'Dipilih Maximianus (Augustus Barat) karena lokasinya yang sangat strategis di utara Italia untuk cepat merespons serangan dari Pegunungan Alpen.' },
+          { id: 3, name: 'Trier (Konstantius)', latin: 'Sedes Caesaris Occidentis', lon: 6.64, lat: 49.75, desc: 'Markas besar Konstantius Chlorus (ayah Konstantinus Agung) guna mengamankan perbatasan Sungai Rhein dan Britannia.' },
+          { id: 4, name: 'Sirmium (Galerius)', latin: 'Sedes Caesaris Orientis', lon: 19.6, lat: 44.97, desc: 'Kota benteng vital di sepanjang jalur militer Sungai Danube yang dikelola Galerius untuk menghadang ancaman suku-suku Balkan.' },
+          { id: 5, name: 'Istana Split (Pensiun)', latin: 'Palatium Diocletiani', lon: 16.44, lat: 43.51, desc: 'Istana pesisir megah di Dalmatia tempat Diokletianus pensiun berkebun kubis setelah dengan sukarela mengundurkan diri pada tahun 305 M.' }
+        ]
+      },
+      {
+        id: 'fase-6',
+        roman: 'VI',
+        shortTitle: 'Era Konstantinus',
+        yearShort: '306–395 M',
+        name: 'Era Konstantinus & Kristenisasi',
+        period: '306 M – 395 M',
+        spanLabel: '89 Tahun',
+        timelineLeft: 68,
+        timelineWidth: 16,
+        status: 'Kristenisasi & 2 Kekaisaran',
+        capital: 'Konstantinopel (330 M)',
+        area: 'Terbelah Permanen 395 M',
+        camPos: [0.55, 4.85, 6.2],
+        figures: [
+          { name: 'Konstantinus Agung', role: '306–337 M' },
+          { name: 'Theodosius I', role: '379–395 M' },
+          { name: 'Honorius', role: 'Kaisar Barat' },
+          { name: 'Arcadius', role: 'Kaisar Timur' }
+        ],
+        summary: 'Setelah perang saudara mengakhiri sistem Tetrarki, Konstantinus Agung menyatukan kekaisaran dan mengubah arah sejarah Eropa selamanya: melegalkan agama Kristen melalui Edik Milan (313 M) dan memindahkan ibu kota kekaisaran ke timur—ke Konstantinopel (kini Istanbul) pada tahun 330 M.',
+        storyDetail: 'Pemindahan ibu kota mencerminkan bergesernya pusat kekayaan dan populasi menuju Laut Aegea dan Laut Hitam. Di bawah Theodosius I, agama Kristen resmi menjadi agama negara (380 M), dan sesaat sebelum wafat pada 395 M, ia membagi kekaisaran secara permanen kepada dua putranya: Barat (Honorius) dan Timur (Arcadius).',
+        legacy: 'Fondasi peradaban Kristen Eropa dan lahirnya Kekaisaran Bizantium yang memadukan hukum Romawi, budaya Yunani, dan iman Kristen selama lebih dari seribu tahun.',
+        legend: [
+          { color: '#9e2636', label: 'Romawi Barat (Honorius, 395 M)' },
+          { color: '#7a338c', label: 'Romawi Timur (Arcadius, 395 M)' },
+          { color: '#ffd166', label: 'Garis Pemisah Permanen 395 M' }
+        ],
+        territories: [
+          // Romawi Barat (395 M)
+          {
+            color: 'rgba(158, 38, 54, 0.8)',
+            stroke: '#f0b8be',
+            pts: [[-9.5,37],[-9,43],[-1.5,43.5],[-4.8,48.4],[2.5,51],[6.2,52],[9.2,49.5],[13.5,47.8],[19,46],[19.5,42],[18,32],[12,31],[9,32.5],[2,33],[-5.8,33.5],[-9.5,35]]
+          },
+          {
+            color: 'rgba(158, 38, 54, 0.8)',
+            stroke: '#f0b8be',
+            pts: [[-5.6,50.0],[1.8,51.2],[0.5,54.8],[-3.0,55.2],[-5.0,51.5]]
+          },
+          // Romawi Timur (395 M)
+          {
+            color: 'rgba(122, 51, 140, 0.84)',
+            stroke: '#f0c97e',
+            pts: [[19,46],[25,44.2],[29,43.2],[28.8,40.8],[33,41.8],[39,41.2],[39.8,37],[36.8,31.2],[35.2,29],[31.5,27],[26,28.5],[20,30.5],[18,32],[19.5,42]]
+          }
+        ],
+        arrows: [
+          { from: [12.5, 41.9], to: [28.98, 41.01], color: 0xffd166, label: 'Pemindahan Ibu Kota (330 M)' }
+        ],
+        activeMonuments: ['konstantinopel', 'roma', 'milan', 'alexandria'],
+        hotspots: [
+          { id: 1, name: 'Konstantinopel (Roma Baru)', latin: 'Constantinopolis (330 M)', lon: 28.98, lat: 41.01, desc: 'Didirikan Konstantinus di atas kota tua Byzantium pada persimpangan Eropa–Asia; dilindungi laut dari tiga sisi sehingga hampir tak tertembus.' },
+          { id: 2, name: 'Jembatan Milvian, Roma', latin: 'Pons Milvius (312 M)', lon: 12.5, lat: 41.9, desc: 'Pertempuran menentukan saat Konstantinus mengalahkan Maxentius setelah dikisahkan mendapat penglihatan simbol Kristen Chi-Rho di langit.' },
+          { id: 3, name: 'Milan (Edik Milan)', latin: 'Edictum Mediolanense (313 M)', lon: 9.19, lat: 45.46, desc: 'Kesepakatan antara Konstantinus dan Licinius yang menjamin kebebasan beragama sekaligus mengakhiri penganiayaan umat Kristen.' },
+          { id: 4, name: 'Nicaea (Konsili Nicaea I)', latin: 'Concilium Nicaenum (325 M)', lon: 29.72, lat: 40.43, desc: 'Konsili pertama para uskup Kristen dari seluruh kekaisaran yang dipimpin Konstantinus untuk menyusun Pengakuan Iman Nicea.' },
+          { id: 5, name: 'Garis Pemisah 395 M', latin: 'Divisio Imperii', lon: 19.2, lat: 42.6, desc: 'Batas permanen di pesisir Laut Adriatik/Illyricum saat Theodosius I membagi kekaisaran secara definitif kepada Honorius (Barat) dan Arcadius (Timur).' }
+        ]
+      },
+      {
+        id: 'fase-7',
+        roman: 'VII',
+        shortTitle: 'Runtuhnya Barat',
+        yearShort: '395–476 M',
+        name: 'Runtuhnya Romawi Barat',
+        period: '395 M – 476 M',
+        spanLabel: '81 Tahun',
+        timelineLeft: 84,
+        timelineWidth: 16,
+        status: 'Jatuhnya Barat (476 M)',
+        capital: 'Ravenna (Barat) / Konstantinopel (Timur)',
+        area: 'Barat Runtuh · Timur Bertahan',
+        camPos: [0.25, 4.9, 6.45],
+        figures: [
+          { name: 'Alaric I', role: 'Raja Visigoth (410 M)' },
+          { name: 'Attila', role: 'Pemimpin Hun (451 M)' },
+          { name: 'Romulus Augustulus', role: 'Kaisar Terakhir Barat' },
+          { name: 'Odoacer', role: 'Jenderal Jermanik (476 M)' }
+        ],
+        summary: 'Kekaisaran Romawi Barat mengalami krisis bertubi-tubi akibat melemahnya militer, korupsi internal, hilangnya provinsi terkaya, dan tekanan migrasi besar-besaran suku Barbar (Visigoth, Vandal, Franka, Hun). Pada 4 September 476 M, pemimpin Jermanik Odoacer menggulingkan kaisar remaja Romulus Augustulus.',
+        storyDetail: 'Kota Roma sempat dijarah oleh Alaric (Visigoth, 410 M) dan Gaiseric (Vandal, 455 M), sementara pasukan Romawi sempat membendung Attila sang Hun di Dataran Katalaunia (451 M). Namun hilangnya Afrika Utara ke tangan Vandal memutus pasokan pajak dan gandum. Di sisi lain, Kekaisaran Romawi Timur (Bizantium) tetap utuh, kaya, dan bertahan hampir seribu tahun lagi hingga jatuhnya Konstantinopel tahun 1453 M.',
+        legacy: 'Runtuhnya Romawi Barat sering dianggap sejarawan sebagai berakhirnya Zaman Kuno Klasik dan dimulainya Abad Pertengahan di Eropa Barat.',
+        byzantiumNote: 'Penting: Yang runtuh tahun 476 M hanyalah bagian BARAT. Kekaisaran Romawi Timur (Bizantium) yang berpusat di Konstantinopel meneruskan warisan hukum & tradisi Romawi hingga tahun 1453 M!',
+        legend: [
+          { color: '#6b2a34', label: 'Sisa Romawi Barat (±476 M)' },
+          { color: '#7a338c', label: 'Romawi Timur / Bizantium (s.d. 1453 M)' },
+          { color: '#456e57', label: 'Kerajaan Jermanik (Visigoth/Vandal)' },
+          { color: '#ff5c5c', label: 'Rute Invasi Barbar & Hun' }
+        ],
+        territories: [
+          // Sisa kecil Romawi Barat (Italia & Dalmatia)
+          {
+            color: 'rgba(138, 44, 58, 0.82)',
+            stroke: '#ffb0b8',
+            pts: [[7.5,45.5],[12,46.2],[15.5,45.2],[16.8,43.2],[18,40],[16,37.8],[12.5,37.5],[9.5,42.5]]
+          },
+          // Kerajaan-kerajaan Baru (Visigoth, Franka, Vandal)
+          {
+            color: 'rgba(69, 110, 87, 0.72)',
+            stroke: '#9ad6b5',
+            pts: [[-9.5,37],[-9,43],[-1.5,43.5],[-4.8,48.4],[2.5,51],[6.2,50],[6.8,43.5],[0.5,42],[-5.8,36.2],[-9.5,35.5]]
+          },
+          {
+            color: 'rgba(69, 110, 87, 0.75)',
+            stroke: '#9ad6b5',
+            pts: [[-5.8,35.5],[1,33],[9,32.5],[12,31.5],[11.5,36.8],[6,37.2],[-5.5,36]]
+          },
+          // Romawi Timur / Bizantium tetap utuh & kokoh!
+          {
+            color: 'rgba(122, 51, 140, 0.86)',
+            stroke: '#f0c97e',
+            pts: [[19,46],[25,44.2],[29,43.2],[28.8,40.8],[33,41.8],[39,41.2],[39.8,37],[36.8,31.2],[35.2,29],[31.5,27],[26,28.5],[20,30.5],[18,32],[19.5,42]]
+          }
+        ],
+        arrows: [
+          { from: [23.0, 44.5], to: [12.5, 41.9], color: 0xff5c5c, label: 'Alaric (Visigoth)' },
+          { from: [18.5, 47.8], to: [4.36, 48.96], color: 0xff9f43, label: 'Attila (Hun)' },
+          { from: [-4.0, 36.2], to: [10.32, 36.85], color: 0x5cc4a0, label: 'Vandal' }
+        ],
+        activeMonuments: ['ravenna', 'konstantinopel', 'roma', 'alexandria'],
+        hotspots: [
+          { id: 1, name: 'Ravenna (Akhir Barat 476 M)', latin: 'Ravenna — Romulus Augustulus', lon: 12.2, lat: 44.42, desc: 'Ibu kota terakhir Romawi Barat (sejak 402 M) karena dilindungi rawa. Di sini Odoacer menggulingkan Romulus Augustulus pada tahun 476 M.' },
+          { id: 2, name: 'Roma (Penjarahan 410 & 455)', latin: 'Direptio Romae', lon: 12.5, lat: 41.9, desc: 'Jatuh ke tangan Alaric (Visigoth) pada 410 M—pertama kali dalam 800 tahun kota abadi itu dimasuki musuh—lalu dijarah Vandal tahun 455 M.' },
+          { id: 3, name: 'Dataran Katalaunia (451 M)', latin: 'Campi Catalaunici', lon: 4.36, lat: 48.96, desc: 'Koalisi terakhir Romawi (Jenderal Aetius) bersama suku Visigoth berhasil menghentikan serbuan Attila sang Hun ke jantung Eropa Barat.' },
+          { id: 4, name: 'Karthago (Kerajaan Vandal)', latin: 'Carthago Capta (439 M)', lon: 10.32, lat: 36.85, desc: 'Hilangnya provinsi Afrika Utara ke tangan Vandal memutus pasokan pajak, gandum, dan dominasi armada laut Romawi Barat.' },
+          { id: 5, name: 'Konstantinopel (Tahan s.d. 1453)', latin: 'Nova Roma — Imperium Orientale', lon: 28.98, lat: 41.01, desc: 'Berkat Tembok Theodosius yang berlapis tiga, Romawi Timur selamat dari gelombang invasi Barbar dan bertahan selama hampir 1.000 tahun berikutnya!' }
+        ]
+      }
+    ];
+
+    /* -----------------------------------------------------------
+       2B. DATA LENGKAP DINASTI & DAFTAR KAISAR ROMAWI (27 SM–1453 M)
+       ----------------------------------------------------------- */
+    const DYNASTIES_DATA = [
+      {
+        id: 'julio-claudian',
+        title: 'Dinasti Julio-Claudian',
+        span: '27 SM – 68 M',
+        phaseIdx: 0,
+        emperors: [
+          { name: 'Augustus', reign: '27 SM – 14 M', role: 'Pendiri Kekaisaran · Imperator', note: 'Keponakan adopsi Julius Caesar yang mengakhiri perang saudara Republik, membangun sistem Principatus, dan memulai era Pax Romana.' },
+          { name: 'Tiberius', reign: '14 – 37 M', role: 'Putra Tiri Augustus', note: 'Jenderal disiplin yang menstabilkan kas kekaisaran serta mengamankan perbatasan Sungai Rhein dan Danube.' },
+          { name: 'Caligula (Gaius)', reign: '37 – 41 M', role: 'Putra Germanicus', note: 'Sempat dicintai rakyat di awal takhta sebelum pemerintahannya menjadi otokratis dan berakhir dengan pembunuhan oleh Garda Praetoria.' },
+          { name: 'Claudius', reign: '41 – 54 M', role: 'Cendekiawan & Penakluk', note: 'Memimpin penaklukan resmi Britannia pada tahun 43 M, membangun pelabuhan Ostia, serta memperluas hak kewarganegaraan provinsi.' },
+          { name: 'Nero', reign: '54 – 68 M', role: 'Kaisar Terakhir Julio-Claudian', note: 'Dikenal atas Kebakaran Besar Roma (64 M), pembangunan istana Domus Aurea, serta gejolak politik yang mengakhiri dinastinya.' }
+        ]
+      },
+      {
+        id: 'empat-kaisar',
+        title: 'Tahun Empat Kaisar (Transisi)',
+        span: '68 – 69 M',
+        phaseIdx: 1,
+        emperors: [
+          { name: 'Galba', reign: 'Jun 68 – Jan 69 M', role: 'Gubernur Hispania', note: 'Kaisar pertama di luar keturunan Augustus; kebijakan penghematan ketatnya memicu pemberontakan cepat.' },
+          { name: 'Otho', reign: 'Jan – Apr 69 M', role: 'Kaisar 91 Hari', note: 'Menggulingkan Galba dengan bantuan Garda Praetoria namun kalah dari legiun Rhein pimpinan Vitellius.' },
+          { name: 'Vitellius', reign: 'Apr – Des 69 M', role: 'Komandan Legiun Rhein', note: 'Sempat menduduki Roma sebelum dikalahkan oleh pasukan timur pimpinan Vespasianus.' }
+        ]
+      },
+      {
+        id: 'flavian',
+        title: 'Dinasti Flavian',
+        span: '69 – 96 M',
+        phaseIdx: 1,
+        emperors: [
+          { name: 'Vespasianus', reign: '69 – 79 M', role: 'Pemulih Negara', note: 'Mengakhiri perang saudara 69 M, menertibkan fiskal kekaisaran, dan memulai pembangunan Colosseum di jantung kota Roma.' },
+          { name: 'Titus', reign: '79 – 81 M', role: 'Penakluk Yerusalem (70 M)', note: 'Meresmikan Colosseum pada 80 M dan menangani krisis besar letusan Gunung Vesuvius (79 M) di Pompeii.' },
+          { name: 'Domitianus', reign: '81 – 96 M', role: 'Penguat Perbatasan', note: 'Memperkuat sistem benteng Limes Germanicus serta memperketat administrasi dan efisiensi pajak provinsi.' }
+        ]
+      },
+      {
+        id: 'nerva-antonine',
+        title: 'Nerva-Antonine & Lima Kaisar Baik',
+        span: '96 – 192 M',
+        phaseIdx: 2,
+        emperors: [
+          { name: 'Nerva', reign: '96 – 98 M', role: 'Perintis Sistem Adopsi', note: 'Senator tua bijaksana yang mengawali tradisi mewariskan takhta kepada tokoh paling kompeten, bukan hubungan darah.' },
+          { name: 'Trajanus', reign: '98 – 117 M', role: 'Optimus Princeps (Puncak Luas)', note: 'Membawa Kekaisaran Romawi mencapai batas wilayah terluasnya (±5 juta km²) setelah menaklukkan Dacia dan Mesopotamia.' },
+          { name: 'Hadrianus', reign: '117 – 138 M', role: 'Arsitek & Konsolidator', note: 'Menghentikan ekspansi berlebihan, membangun Tembok Hadrianus di Inggris, serta merampungkan kubah beton raksasa Pantheon.' },
+          { name: 'Antoninus Pius', reign: '138 – 161 M', role: 'Era Paling Damai', note: 'Masa pemerintahan teraman sepanjang sejarah Romawi dengan kemakmuran perdagangan Mediterania tanpa perang besar.' },
+          { name: 'Marcus Aurelius', reign: '161 – 180 M', role: 'Kaisar Filsuf Stoik', note: 'Penulis karya filsafat Meditations; berjuang mempertahankan front Danube (didampingi Lucius Verus, 161–169 M) dan menghadapi wabah Antonine.' },
+          { name: 'Commodus', reign: '180 – 192 M', role: 'Penutup Dinasti', note: 'Putra kandung Marcus Aurelius yang meninggalkan tradisi adopsi; pemerintahannya yang bermasalah mengakhiri masa keemasan Pax Romana.' }
+        ]
+      },
+      {
+        id: 'severan',
+        title: 'Tahun Lima Kaisar & Dinasti Severan',
+        span: '193 – 235 M',
+        phaseIdx: 3,
+        emperors: [
+          { name: 'Pertinax', reign: 'Jan – Mar 193 M', role: 'Senator Reformis', note: 'Berupaya memulihkan disiplin militer pasca Commodus namun dibunuh Garda Praetoria setelah 87 hari.' },
+          { name: 'Didius Julianus', reign: 'Mar – Jun 193 M', role: 'Kaisar Lelang Takhta', note: 'Dikenal sejarah karena menjanjikan bayaran tertinggi untuk membeli dukungan Garda Praetoria.' },
+          { name: 'Septimius Severus', reign: '193 – 211 M', role: 'Pendiri Severan', note: 'Kaisar kelahiran Afrika Utara yang menstabilkan takhta dengan memperkuat gaji dan pengaruh legiun militer.' },
+          { name: 'Caracalla', reign: '211 – 217 M', role: 'Constitutio Antoniniana', note: 'Pada 212 M memberikan kewarganegaraan Romawi kepada seluruh penduduk pria merdeka di wilayah kekaisaran.' },
+          { name: 'Macrinus', reign: '217 – 218 M', role: 'Prefek Praetoria Pertama', note: 'Kaisar pertama yang berasal dari kelas ksatria (equites), bukan senator.' },
+          { name: 'Elagabalus', reign: '218 – 222 M', role: 'Kaisar Muda Suriah', note: 'Memicu penolakan Senat akibat perubahan tradisi keagamaan kekaisaran yang ekstrem.' },
+          { name: 'Severus Alexander', reign: '222 – 235 M', role: 'Severan Terakhir', note: 'Pembunuhannya oleh prajurit di perbatasan Rhein menjadi pemicu langsung Krisis Abad Ketiga.' }
+        ]
+      },
+      {
+        id: 'krisis-abad-3',
+        title: 'Krisis Abad III & Kaisar-Kaisar Barak',
+        span: '235 – 284 M',
+        phaseIdx: 3,
+        emperors: [
+          { name: 'Maximinus Thrax', reign: '235 – 238 M', role: 'Kaisar Barak Pertama', note: 'Mantan prajurit biasa berbadan raksasa yang diangkat oleh legiun; tidak pernah sekali pun mengunjungi kota Roma.' },
+          { name: 'Gordian III', reign: '238 – 244 M', role: 'Kaisar Remaja', note: 'Menjadi kaisar tunggal termuda di tengah tekanan perang melawan Kekaisaran Sasaniyah di Timur.' },
+          { name: 'Philip Si Arab', reign: '244 – 249 M', role: 'Perayaan 1.000 Tahun Roma', note: 'Memimpin perayaan milenium berdirinya kota Roma secara megah pada tahun 248 M.' },
+          { name: 'Decius', reign: '249 – 251 M', role: 'Gugur di Medan Perang', note: 'Kaisar Romawi pertama yang tewas bertempur melawan kekuatan asing (suku Goth pada Pertempuran Abritus).' },
+          { name: 'Valerianus', reign: '253 – 260 M', role: 'Ditawan di Edessa', note: 'Kaisar Romawi satu-satunya yang berhasil ditawan hidup-hidup oleh Raja Shapur I dari Persia Sasaniyah.' },
+          { name: 'Gallienus', reign: '253 – 268 M', role: 'Reformis Kavaleri', note: 'Membangun pasukan kavaleri gerak cepat saat kekaisaran terpecah di Barat (Galik) dan Timur (Palmyra).' },
+          { name: 'Postumus', reign: '260 – 269 M', role: 'Penguasa Kekaisaran Galik', note: 'Pemimpin pecahan Barat yang berpusat di Trier (membawahi Galia, Britannia, dan Hispania).' },
+          { name: 'Ratu Zenobia', reign: '267 – 272 M', role: 'Ratu Kekaisaran Palmyra', note: 'Pemimpin karismatik yang memisahkan Suriah, Levant, dan Mesir sebelum akhirnya dikalahkan Aurelianus.' },
+          { name: 'Aurelianus', reign: '270 – 275 M', role: 'Restitutor Orbis (Pemulih Dunia)', note: 'Menyatukan kembali ketiga pecahan kekaisaran hanya dalam lima tahun dan membangun Tembok Aurelianus di Roma.' },
+          { name: 'Probus', reign: '276 – 282 M', role: 'Penjaga Sungai Rhein-Danube', note: 'Memulihkan ketertiban dari serbuan suku Jermanik dan menggiatkan kembali pertanian anggur di provinsi.' }
+        ]
+      },
+      {
+        id: 'tetrarki',
+        title: 'Sistem Tetrarki (Empat Penguasa)',
+        span: '284 – 305 M',
+        phaseIdx: 4,
+        emperors: [
+          { name: 'Diokletianus', reign: '284 – 305 M', role: 'Augustus Timur (Nicomedia)', note: 'Merancang pembagian kekaisaran Barat–Timur menjadi empat wilayah, mereformasi pajak, dan pensiun sukarela ke Istana Split.' },
+          { name: 'Maximianus', reign: '286 – 305 M', role: 'Augustus Barat (Milan)', note: 'Rekan militer tepercaya Diokletianus yang mengamankan Italia, Afrika Utara, dan perbatasan Alpen.' },
+          { name: 'Konstantius I Chlorus', reign: '293 – 306 M', role: 'Caesar Barat (Trier)', note: 'Ayah dari Konstantinus Agung yang menaklukkan kembali Britannia dan mengawal Sungai Rhein.' },
+          { name: 'Galerius', reign: '293 – 311 M', role: 'Caesar Timur (Sirmium)', note: 'Memimpin pertahanan Balkan dan timur, lalu naik menjadi Augustus Timur setelah Diokletianus mundur.' }
+        ]
+      },
+      {
+        id: 'konstantinian',
+        title: 'Dinasti Konstantinian & Kristenisasi',
+        span: '306 – 363 M',
+        phaseIdx: 5,
+        emperors: [
+          { name: 'Konstantinus Agung', reign: '306 – 337 M', role: 'Pendiri Konstantinopel', note: 'Melegalkan Kristen lewat Edik Milan (313 M), memimpin Konsili Nicaea (325 M), dan meresmikan ibu kota baru di Konstantinopel (330 M).' },
+          { name: 'Konstantius II', reign: '337 – 361 M', role: 'Putra Konstantinus', note: 'Mempertahankan wilayah Timur dari serangan Sasaniyah dan sempat menyatukan kembali pemerintahan kekaisaran.' },
+          { name: 'Julianus Sang Murtad', reign: '361 – 363 M', role: 'Kaisar Non-Kristen Terakhir', note: 'Cendekiawan filsafat Hellenik yang berupaya menghidupkan kembali tradisi klasik Romawi sebelum gugur dalam kampanye Persia.' }
+        ]
+      },
+      {
+        id: 'valentinian-theodosian',
+        title: 'Dinasti Valentinian–Theodosian',
+        span: '364 – 395 M',
+        phaseIdx: 5,
+        emperors: [
+          { name: 'Valentinianus I', reign: '364 – 375 M', role: 'Kaisar Barat Tangguh', note: 'Menghabiskan seluruh masa takhtanya memperkuat benteng Sungai Rhein dan Danube menghadapi suku Jermanik.' },
+          { name: 'Valens', reign: '364 – 378 M', role: 'Kaisar Timur', note: 'Gugur dalam kekalahan telak Pertempuran Adrianople melawan suku Visigoth pada 378 M.' },
+          { name: 'Theodosius I Agung', reign: '379 – 395 M', role: 'Kaisar Terakhir Kekaisaran Utuh', note: 'Menjadikan Kristen agama resmi negara (380 M) dan membagi Kekaisaran secara permanen kepada dua putranya pada tahun 395 M.' }
+        ]
+      },
+      {
+        id: 'barat-terakhir',
+        title: 'Romawi Barat Terakhir (Menuju 476 M)',
+        span: '395 – 476 M',
+        phaseIdx: 6,
+        emperors: [
+          { name: 'Honorius', reign: '395 – 423 M', role: 'Ibu Kota Ravenna (402 M)', note: 'Menyaksikan penjarahan Roma oleh Alaric (Visigoth, 410 M) dan penarikan pasukan Romawi dari Britannia.' },
+          { name: 'Valentinianus III', reign: '425 – 455 M', role: 'Era Attila & Vandal', note: 'Jenderalnya, Aetius, membendung Attila sang Hun (451 M), tetapi Afrika Utara jatuh ke tangan Vandal.' },
+          { name: 'Majorian', reign: '457 – 461 M', role: 'Pembaruan Terakhir Barat', note: 'Kaisar Barat cakap terakhir yang berupaya merebut kembali Galia dan Hispania sebelum dikhianati militer.' },
+          { name: 'Julius Nepos', reign: '474 – 475/480 M', role: 'Kaisar Sah Menurut Timur', note: 'Terus diakui oleh Konstantinopel sebagai Kaisar Barat yang sah dari pengasingannya di Dalmatia.' },
+          { name: 'Romulus Augustulus', reign: '475 – 476 M', role: 'Kaisar Terakhir Romawi Barat', note: 'Kaisar remaja yang digulingkan oleh pemimpin Jermanik Odoacer pada 4 September 476 M—menandai berakhirnya Romawi Barat.' }
+        ]
+      },
+      {
+        id: 'bizantium-ringkas',
+        title: 'Kelanjutan: Romawi Timur / Bizantium',
+        span: '395 – 1453 M',
+        phaseIdx: 6,
+        emperors: [
+          { name: 'Arcadius', reign: '395 – 408 M', role: 'Kaisar Pertama Timur', note: 'Putra sulung Theodosius I yang mewarisi setengah timur yang kaya dan padat penduduk.' },
+          { name: 'Theodosius II', reign: '408 – 450 M', role: 'Tembok Theodosius', note: 'Membangun tembok berlapis tiga Konstantinopel yang terbukti mampu menahan serangan musuh hampir 1.000 tahun.' },
+          { name: 'Justinianus I Agung', reign: '527 – 565 M', role: 'Kodifikasi Hukum & Hagia Sophia', note: 'Menyusun kitab hukum Corpus Juris Civilis, mendirikan katedral Hagia Sophia, serta merebut kembali Italia dan Afrika Utara.' },
+          { name: 'Heraklius', reign: '610 – 641 M', role: 'Era Yunani Bizantium', note: 'Mengkristalisasi identitas Bizantium dengan menetapkan bahasa Yunani sebagai bahasa resmi pemerintahan.' },
+          { name: 'Basil II', reign: '976 – 1025 M', role: 'Puncak Abad Pertengahan', note: 'Membawa perbatasan Bizantium ke masa kemakmuran dan kekuatan militer tertingginya sejak era Justinianus.' },
+          { name: 'Konstantinus XI Palaiologos', reign: '1449 – 1453 M', role: 'Kaisar Romawi Terakhir', note: 'Gugur mempertahankan Konstantinopel pada 29 Mei 1453 M—menutup lebih dari dua milenium tradisi negara Romawi.' }
+        ]
+      }
+    ];
+
+    /* -----------------------------------------------------------
+       2C. ENGINE AUDIO MUSEUM OFFLINE (WEB AUDIO API) & NARATOR
+       ----------------------------------------------------------- */
+    let toastTimer = null;
+    function showToast(msg, duration = 3600) {
+      const el = document.getElementById('audio-toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('visible'), duration);
+    }
+
+    const MuseumAudio = {
+      ctx: null,
+      masterGain: null,
+      ambientGain: null,
+      enabled: false,
+      ambientStarted: false,
+
+      ensureContext() {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return false;
+            this.ctx = new AudioCtx();
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = 0.72;
+            this.masterGain.connect(this.ctx.destination);
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return true;
+        } catch (e) {
+          return false;
+        }
+      },
+
+      startAmbientHall() {
+        if (this.ambientStarted || !this.ctx) return;
+        try {
+          this.ambientGain = this.ctx.createGain();
+          this.ambientGain.gain.value = 0.0;
+          this.ambientGain.connect(this.masterGain);
+
+          // Filter hangat meniru gema ruang kubah marmer museum
+          const lp = this.ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.value = 280;
+          lp.connect(this.ambientGain);
+
+          // Dua drone lembut harmonik (G2 & D3)
+          [98.0, 146.83].forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            osc.type = idx === 0 ? 'sine' : 'triangle';
+            osc.frequency.value = freq;
+            const g = this.ctx.createGain();
+            g.gain.value = idx === 0 ? 0.05 : 0.015;
+            osc.connect(g);
+            g.connect(lp);
+            osc.start();
+          });
+
+          // Noise udara ruang museum super halus
+          const bufLen = this.ctx.sampleRate * 2;
+          const noiseBuf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+          const data = noiseBuf.getChannelData(0);
+          let lastOut = 0;
+          for (let i = 0; i < bufLen; i++) {
+            const white = Math.random() * 2 - 1;
+            data[i] = (lastOut + 0.02 * white) / 1.02;
+            lastOut = data[i];
+            data[i] *= 0.6;
+          }
+          const src = this.ctx.createBufferSource();
+          src.buffer = noiseBuf;
+          src.loop = true;
+          const nGain = this.ctx.createGain();
+          nGain.gain.value = 0.04;
+          src.connect(nGain);
+          nGain.connect(lp);
+          src.start();
+
+          this.ambientStarted = true;
+        } catch (e) {
+          console.warn('Ambient synth dilewati:', e);
+        }
+      },
+
+      toggle() {
+        if (!this.ensureContext()) {
+          showToast('Browser tidak mendukung sintesis Web Audio offline.');
+          return false;
+        }
+        this.enabled = !this.enabled;
+        const btn = document.getElementById('btn-audio');
+        if (this.enabled) {
+          this.startAmbientHall();
+          if (this.ambientGain) {
+            this.ambientGain.gain.cancelScheduledValues(this.ctx.currentTime);
+            this.ambientGain.gain.setTargetAtTime(0.55, this.ctx.currentTime, 0.35);
+          }
+          btn.classList.add('active');
+          btn.textContent = '🔊 Suara Aktif';
+          this.playPhaseTransition(currentPhaseIdx);
+          showToast('Audio museum & atmosfer ruang aktif (100% offline).');
+        } else {
+          if (this.ambientGain) {
+            this.ambientGain.gain.cancelScheduledValues(this.ctx.currentTime);
+            this.ambientGain.gain.setTargetAtTime(0.0, this.ctx.currentTime, 0.25);
+          }
+          btn.classList.remove('active');
+          btn.textContent = '🔇 Suara';
+          showToast('Efek suara & atmosfer museum dimatikan.', 2200);
+        }
+        return this.enabled;
+      },
+
+      playTone(freq, delay = 0, duration = 1.1, gainVal = 0.14, type = 'triangle') {
+        if (!this.enabled || !this.ensureContext()) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const overtone = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const env = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        overtone.type = 'sine';
+        overtone.frequency.setValueAtTime(freq * 2, now);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1450, now);
+        filter.frequency.exponentialRampToValueAtTime(420, now + duration);
+
+        const overGain = this.ctx.createGain();
+        overGain.gain.value = 0.22;
+
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.linearRampToValueAtTime(gainVal, now + 0.035);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(filter);
+        overtone.connect(overGain);
+        overGain.connect(filter);
+        filter.connect(env);
+        env.connect(this.masterGain);
+
+        osc.start(now);
+        overtone.start(now);
+        osc.stop(now + duration + 0.05);
+        overtone.stop(now + duration + 0.05);
+      },
+
+      playPhaseTransition(phaseIdx) {
+        // Warna nada unik mencerminkan atmosfer tiap fase sejarah Romawi
+        const chords = [
+          [261.63, 329.63, 392.00],         // I: C mayor (awal pax romana)
+          [293.66, 369.99, 440.00],         // II: D mayor (megah Flavian)
+          [196.00, 293.66, 392.00, 493.88], // III: G mayor (puncak keemasan)
+          [146.83, 220.00, 261.63, 311.13], // IV: D minor (krisis & perpecahan)
+          [220.00, 293.66, 329.63],         // V: A sus (tatanan Tetrarki)
+          [164.81, 246.94, 329.63, 415.30], // VI: E mayor (Konstantinopel)
+          [130.81, 196.00, 233.08, 311.13]  // VII: C minor khidmat (476 M)
+        ];
+        const chord = chords[phaseIdx % chords.length];
+        chord.forEach((f, i) => this.playTone(f, i * 0.09, 1.5, 0.095, 'triangle'));
+      },
+
+      playPinClick() {
+        this.playTone(587.33, 0, 0.55, 0.11, 'sine');
+        this.playTone(880.00, 0.05, 0.45, 0.05, 'triangle');
+      },
+
+      playUiClick() {
+        this.playTone(392.0, 0, 0.16, 0.055, 'sine');
+      },
+
+      playQuizResult(isCorrect) {
+        if (isCorrect) {
+          this.playTone(523.25, 0, 0.35, 0.11, 'triangle');
+          this.playTone(659.25, 0.11, 0.42, 0.12, 'triangle');
+          this.playTone(783.99, 0.22, 0.65, 0.14, 'sine');
+        } else {
+          this.playTone(233.08, 0, 0.32, 0.11, 'sawtooth');
+          this.playTone(196.00, 0.16, 0.48, 0.1, 'triangle');
+        }
+      }
+    };
+
+    const NarrationEngine = {
+      supported: typeof window !== 'undefined' && 'speechSynthesis' in window,
+      speaking: false,
+      preferredVoice: null,
+
+      init() {
+        if (!this.supported) return;
+        const loadVoices = () => {
+          const voices = window.speechSynthesis.getVoices() || [];
+          this.preferredVoice =
+            voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('id')) ||
+            voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('ms')) ||
+            null;
+        };
+        loadVoices();
+        if (window.speechSynthesis.onvoiceschanged !== undefined) {
+          window.speechSynthesis.onvoiceschanged = loadVoices;
+        }
+      },
+
+      updateButtons(isActive) {
+        const topBtn = document.getElementById('btn-narrate');
+        const storyBtn = document.getElementById('story-narrate-btn');
+        if (topBtn) {
+          topBtn.classList.toggle('speaking', isActive);
+          topBtn.textContent = isActive ? '⏹ Hentikan' : '🎙️ Narator';
+        }
+        if (storyBtn) {
+          storyBtn.textContent = isActive ? '⏹ Hentikan Narasi' : '🎙️ Putar Narasi';
+        }
+      },
+
+      stop() {
+        if (this.supported) {
+          try { window.speechSynthesis.cancel(); } catch (e) {}
+        }
+        this.speaking = false;
+        this.updateButtons(false);
+      },
+
+      speak(text, label = 'Narasi') {
+        if (!this.supported) {
+          showToast('Narator suara tidak didukung browser ini. Gunakan efek suara Web Audio atau baca panel narasi.');
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = this.preferredVoice ? this.preferredVoice.lang : 'id-ID';
+          if (this.preferredVoice) utter.voice = this.preferredVoice;
+          utter.rate = 0.96;
+          utter.pitch = 0.95;
+
+          utter.onstart = () => {
+            this.speaking = true;
+            this.updateButtons(true);
+            showToast(`🎙️ Membacakan: ${label}`);
+          };
+          utter.onend = () => {
+            this.speaking = false;
+            this.updateButtons(false);
+          };
+          utter.onerror = () => {
+            this.speaking = false;
+            this.updateButtons(false);
+            showToast('Suara offline belum tersedia pada sistem perangkat ini. Efek suara museum tetap dapat digunakan.', 4200);
+          };
+
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          showToast('Tidak dapat memutar narator pada perangkat ini.');
+        }
+      },
+
+      speakCurrentPhase() {
+        if (this.speaking) {
+          this.stop();
+          return;
+        }
+        const ph = currentPhase;
+        const keyNames = ph.figures.slice(0, 3).map((f) => f.name).join(', ');
+        const script = `Fase ${ph.roman}: ${ph.name}, periode ${ph.period}. Tokoh kunci pada masa ini antara lain ${keyNames}. ${ph.summary}`;
+        this.speak(script, `Fase ${ph.roman} — ${ph.shortTitle}`);
+      }
+    };
+    NarrationEngine.init();
+
+    /* -----------------------------------------------------------
+       3. GEOGRAFI VEKTOR MEDITERANIA (CARVE SEA FROM LAND)
+       ----------------------------------------------------------- */
+    // Menggambar bentuk laut secara bersih agar garis pantai presisi & daratan utuh
+    const SEA_POLYGONS = [
+      // Samudra Atlantik Barat + Laut Utara
+      [[-12,24],[-12,59],[13,59],[11,57.5],[7.8,56.5],[8.2,54],[5.2,53.2],[2.5,51.2],[1.4,50.8],[-1.5,49.5],[-4.8,48.3],[-1.5,46.0],[-1.8,43.5],[-9.0,43.2],[-9.6,38.8],[-9.0,37.0],[-6.8,36.8],[-5.7,35.9],[-6.4,35.1],[-9.6,31.0],[-10.5,24]],
+      // Laut Mediterania + Adriatik + Aegea + Levantine
+      [[-5.8,36.1],[-4.5,36.7],[-2.0,36.7],[-0.3,38.5],[0.4,40.3],[2.8,41.8],[3.6,43.4],[6.5,43.2],[8.8,44.4],[10.4,43.7],[12.5,41.6],[15.2,39.2],[16.0,37.9],[17.8,39.8],[18.5,40.2],[16.6,41.4],[14.2,42.5],[12.3,44.5],[13.8,45.6],[14.8,44.6],[17.2,43.0],[19.5,41.5],[20.0,39.8],[21.2,38.3],[21.6,36.8],[22.9,36.6],[23.8,37.9],[22.7,39.3],[23.0,40.5],[25.5,40.8],[26.3,40.2],[26.1,38.5],[27.3,37.0],[29.5,36.2],[32.2,36.5],[34.8,36.8],[36.2,36.5],[35.9,34.4],[35.2,32.5],[34.3,31.3],[32.5,31.3],[29.8,31.2],[27.0,31.5],[24.0,32.1],[20.5,32.5],[19.2,30.6],[15.2,31.6],[11.5,33.5],[10.8,36.8],[8.5,37.1],[4.0,36.8],[0.5,36.0],[-3.0,35.2],[-5.8,35.8]],
+      // Laut Hitam (Black Sea) + Laut Marmara
+      [[26.3,40.2],[27.5,40.5],[28.8,40.9],[29.2,41.2],[27.6,42.4],[28.6,44.2],[30.5,46.0],[33.5,45.6],[36.5,45.3],[38.5,44.5],[41.5,42.2],[41.2,41.1],[37.5,41.1],[34.5,41.9],[31.0,41.2],[29.1,41.2],[28.9,40.9],[27.0,40.4]],
+      // Laut Merah (Red Sea)
+      [[32.3,30.0],[33.2,29.5],[35.8,26.0],[37.5,24.5],[34.5,24.5],[32.6,28.8]]
+    ];
+
+    const ISLAND_POLYGONS = [
+      // Britania Raya (Great Britain)
+      [[-5.6,50.0],[-3.2,50.3],[-0.2,50.7],[1.6,51.2],[1.4,52.8],[-0.2,53.8],[-1.8,55.5],[-1.9,57.5],[-4.8,57.8],[-5.5,55.4],[-4.2,54.2],[-3.4,53.3],[-4.8,51.7]],
+      // Irlandia
+      [[-10.1,51.8],[-6.6,52.3],[-5.9,54.5],[-8.2,55.2],[-9.8,53.5]],
+      // Sisilia
+      [[12.5,37.8],[15.5,38.2],[15.1,36.8],[12.8,37.2]],
+      // Sardinia
+      [[8.4,39.0],[9.7,39.2],[9.6,41.2],[8.2,40.8]],
+      // Korsika
+      [[8.6,41.4],[9.5,41.9],[9.4,42.9],[8.7,42.4]],
+      // Kreta
+      [[23.6,35.4],[26.2,35.2],[25.5,34.9],[23.8,35.1]],
+      // Siprus
+      [[32.4,34.8],[34.2,35.3],[33.8,34.7],[32.5,34.6]],
+      // Kepulauan Balearik
+      [[2.5,39.4],[3.3,39.7],[2.8,39.9],[2.3,39.6]]
+    ];
+
+    // Jaringan Pegunungan untuk Kontur 3D & Relief
+    const MOUNTAIN_RIDGES = [
+      { pts: [[6.5,44.5],[9,46.2],[12.5,46.8],[15.5,46.8]], amp: 0.16, spread: 1.4 }, // Alpen
+      { pts: [[-1.5,43.0],[2.8,42.5]], amp: 0.11, spread: 1.1 }, // Pirenia
+      { pts: [[9.5,44.0],[13.5,42.5],[15.8,39.8]], amp: 0.085, spread: 0.9 }, // Apenina
+      { pts: [[20.5,48.5],[24.5,47.2],[26,45.5],[22.8,45.0]], amp: 0.1, spread: 1.2 }, // Karpatia
+      { pts: [[-6.5,32.5],[1.5,34.5],[7.5,35.5]], amp: 0.11, spread: 1.3 }, // Atlas
+      { pts: [[29.5,37.8],[34,37.5],[38.5,38.8],[42,40.5]], amp: 0.11, spread: 1.5 }, // Taurus & Anatolia
+      { pts: [[40,43.5],[45,41.8]], amp: 0.15, spread: 1.2 } // Kaukasus
+    ];
+
+    // Sungai Besar
+    const RIVERS = [
+      [[8.2,46.8],[7.7,48.6],[6.8,50.5],[5.2,52.0]], // Rhein
+      [[8.6,48.1],[12.0,48.9],[16.4,48.2],[19.5,45.2],[22.8,44.2],[28.8,45.1]], // Danube
+      [[31.2,26.0],[31.3,29.5],[31.2,31.4]], // Nil
+      [[30.8,30.5],[30.0,31.3]], // Delta Nil Barat
+      [[31.3,30.5],[31.8,31.5]], // Delta Nil Timur
+      [[38.0,38.5],[40.5,36.2],[44.6,33.1],[46.8,30.5]], // Efrat
+      [[40.5,38.0],[43.2,36.3],[44.6,33.1]] // Tigris
+    ];
+
+    // Jaringan Jalan Via Romana & Rute Laut (untuk Mode Taktis / X-Ray)
+    const VIA_ROMANA_PATHS = [
+      [[12.5,41.9],[14.5,40.7],[17.8,40.5]], // Via Appia
+      [[12.5,41.9],[9.19,45.46],[6.64,49.75],[2.2,51.0],[-0.1,51.5],[-2.4,55.0]], // Italia -> Galia -> Britannia
+      [[12.5,41.9],[9.5,44.4],[4.8,43.8],[1.2,42.2],[-3.7,40.4],[-8.8,38.7]], // Via Aurelia -> Hispania
+      [[19.8,41.3],[22.9,40.6],[28.98,41.01]], // Via Egnatia
+      [[9.19,45.46],[12.2,44.42],[16.44,43.51],[19.6,44.97],[23.3,42.7],[28.98,41.01]], // Via Militaris Balkan
+      [[28.98,41.01],[29.9,40.77],[32.8,39.9],[36.2,36.2],[35.2,31.8],[29.9,31.2]], // Jalan Timur Anatolia -> Alexandria
+      [[29.9,31.2],[20.0,32.1],[10.32,36.85],[-5.5,35.9]], // Pesisir Afrika Utara
+      [[29.9,31.2],[12.2,41.7]], // Jalur Laut Gandum Mesir -> Ostia
+      [[10.32,36.85],[12.2,41.7]] // Jalur Laut Karthago -> Ostia
+    ];
+
+    /* -----------------------------------------------------------
+       4. MEMBANGUN MASK DARATAN & TEKSTUR PETA 2048x1336
+       ----------------------------------------------------------- */
+    const landMaskCanvas = document.createElement('canvas');
+    landMaskCanvas.width = CW;
+    landMaskCanvas.height = CH;
+    const mctx = landMaskCanvas.getContext('2d');
+
+    function tracePoly(ctx, pts) {
+      if (!pts.length) return;
+      const [sx, sy] = lonLatToCanvas(pts[0][0], pts[0][1]);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      for (let i = 1; i < pts.length; i++) {
+        const [x, y] = lonLatToCanvas(pts[i][0], pts[i][1]);
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    }
+
+    function generateLandMask() {
+      // Semua awal = Daratan (putih)
+      mctx.fillStyle = '#ffffff';
+      mctx.fillRect(0, 0, CW, CH);
+
+      // Ukir Laut (hitam)
+      mctx.fillStyle = '#000000';
+      SEA_POLYGONS.forEach((poly) => {
+        tracePoly(mctx, poly);
+        mctx.fill();
+      });
+
+      // Tambahkan kembali Pulau-pulau (putih)
+      mctx.fillStyle = '#ffffff';
+      ISLAND_POLYGONS.forEach((poly) => {
+        tracePoly(mctx, poly);
+        mctx.fill();
+      });
+    }
+    generateLandMask();
+
+    // Sample apakah titik (u,v) adalah daratan + hitung elevasi
+    const maskImgData = mctx.getImageData(0, 0, CW, CH).data;
+    function isLandAtUV(u, v) {
+      const px = Math.min(CW - 1, Math.max(0, Math.floor(u * CW)));
+      const py = Math.min(CH - 1, Math.max(0, Math.floor(v * CH)));
+      return maskImgData[(py * CW + px) * 4] > 128;
+    }
+
+    function distToSegment(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len2 = dx * dx + dy * dy;
+      let t = len2 === 0 ? 0 : ((px - x1) * dx + (py - y1) * dy) / len2;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    function getElevationAtLonLat(lon, lat) {
+      const { u, v } = lonLatToUV(lon, lat);
+      if (!isLandAtUV(u, v)) return -0.055; // Dasar cekungan laut
+      let h = 0.045;
+      // Tambahkan punggung pegunungan realistis
+      for (const ridge of MOUNTAIN_RIDGES) {
+        let minD = 999;
+        for (let i = 0; i < ridge.pts.length - 1; i++) {
+          const d = distToSegment(lon, lat, ridge.pts[i][0], ridge.pts[i][1], ridge.pts[i + 1][0], ridge.pts[i + 1][1]);
+          if (d < minD) minD = d;
+        }
+        const f = Math.exp(-(minD * minD) / (ridge.spread * ridge.spread));
+        h += ridge.amp * f;
+      }
+      // Variasi tekstur alami halus
+      h += Math.sin(lon * 0.9) * Math.cos(lat * 1.1) * 0.012;
+      return h;
+    }
+
+    // Kanvas tekstur utama peta (dinamis berubah setiap ganti fase)
+    const mapCanvas = document.createElement('canvas');
+    mapCanvas.width = CW;
+    mapCanvas.height = CH;
+    const pctx = mapCanvas.getContext('2d');
+
+    // Offscreen layer khusus wilayah (akan di-clip oleh mask daratan!)
+    const terrCanvas = document.createElement('canvas');
+    terrCanvas.width = CW;
+    terrCanvas.height = CH;
+    const tctx = terrCanvas.getContext('2d');
+
+    // Roughness map (Laut = halus mengkilap, Daratan = marmer matte)
+    const roughCanvas = document.createElement('canvas');
+    roughCanvas.width = 512;
+    roughCanvas.height = 334;
+    const rctx = roughCanvas.getContext('2d');
+    rctx.fillStyle = '#383838'; // Laut lebih mengkilap
+    rctx.fillRect(0, 0, 512, 334);
+    rctx.drawImage(landMaskCanvas, 0, 0, 512, 334);
+    // Konversi putih ke abu terang matte
+    rctx.globalCompositeOperation = 'source-in';
+    rctx.fillStyle = '#cfcfcf';
+    rctx.fillRect(0, 0, 512, 334);
+    rctx.globalCompositeOperation = 'destination-over';
+    rctx.fillStyle = '#383838';
+    rctx.fillRect(0, 0, 512, 334);
+
+    const mapTexture = new THREE.CanvasTexture(mapCanvas);
+    mapTexture.colorSpace = THREE.SRGBColorSpace;
+    const roughTexture = new THREE.CanvasTexture(roughCanvas);
+
+    // Fungsi melukis ulang tekstur peta untuk fase yang dipilih
+    function paintMapTextureForPhase(phase) {
+      // 1. Latar Laut Mediterania (Deep Imperial Sapphire Bathymetry)
+      const seaGrad = pctx.createRadialGradient(CW * 0.48, CH * 0.54, 120, CW * 0.5, CH * 0.5, CW * 0.65);
+      seaGrad.addColorStop(0, '#1f4463');
+      seaGrad.addColorStop(0.55, '#132a42');
+      seaGrad.addColorStop(1, '#0b1826');
+      pctx.fillStyle = seaGrad;
+      pctx.fillRect(0, 0, CW, CH);
+
+      // Graticule / garis lintang-bujur klasik halus di atas laut
+      pctx.strokeStyle = 'rgba(212, 164, 90, 0.11)';
+      pctx.lineWidth = 1.5;
+      for (let lon = -10; lon <= 45; lon += 5) {
+        const [x] = lonLatToCanvas(lon, LAT_MIN);
+        pctx.beginPath();
+        pctx.moveTo(x, 0);
+        pctx.lineTo(x, CH);
+        pctx.stroke();
+      }
+      for (let lat = 25; lat <= 55; lat += 5) {
+        const [, y] = lonLatToCanvas(LON_MIN, lat);
+        pctx.beginPath();
+        pctx.moveTo(0, y);
+        pctx.lineTo(CW, y);
+        pctx.stroke();
+      }
+
+      // Tulisan MARE NOSTRUM bergaya kartografi kuno di tengah laut
+      pctx.save();
+      pctx.font = '600 44px "Cinzel", Georgia, serif';
+      pctx.fillStyle = 'rgba(212, 164, 90, 0.18)';
+      pctx.textAlign = 'center';
+      const [mnx, mny] = lonLatToCanvas(17.5, 35.1);
+      pctx.fillText('M A R E   N O S T R U M', mnx, mny);
+      pctx.restore();
+
+      // Kompas mawar kecil di sudut kiri bawah (Atlantik)
+      const [cx, cy] = lonLatToCanvas(-6.2, 28.8);
+      pctx.save();
+      pctx.translate(cx, cy);
+      pctx.strokeStyle = 'rgba(212, 164, 90, 0.35)';
+      pctx.lineWidth = 2;
+      pctx.beginPath();
+      pctx.arc(0, 0, 56, 0, Math.PI * 2);
+      pctx.stroke();
+      for (let k = 0; k < 8; k++) {
+        pctx.rotate(Math.PI / 4);
+        pctx.beginPath();
+        pctx.moveTo(0, 0);
+        pctx.lineTo(0, k % 2 === 0 ? -52 : -32);
+        pctx.stroke();
+      }
+      pctx.fillStyle = 'rgba(212, 164, 90, 0.6)';
+      pctx.font = '700 20px "Cinzel", Georgia, serif';
+      pctx.textAlign = 'center';
+      pctx.fillText('N', 0, -64);
+      pctx.restore();
+
+      // 2. Bangun lapisan daratan + warna wilayah dinamis yang terpotong presisi di garis pantai
+      tctx.clearRect(0, 0, CW, CH);
+      tctx.globalCompositeOperation = 'source-over';
+      tctx.drawImage(landMaskCanvas, 0, 0);
+
+      // Isi dasar semua daratan (Marmer Travertine / Perkamen Batu Hangat)
+      tctx.globalCompositeOperation = 'source-in';
+      const landGrad = tctx.createLinearGradient(0, 0, CW, CH);
+      landGrad.addColorStop(0, '#5a5248');
+      landGrad.addColorStop(0.5, '#685f52');
+      landGrad.addColorStop(1, '#5d4e3f');
+      tctx.fillStyle = landGrad;
+      tctx.fillRect(0, 0, CW, CH);
+
+      // Lukis Wilayah Kekaisaran & Pecahan menggunakan source-atop agar tak tumpah ke laut!
+      tctx.globalCompositeOperation = 'source-atop';
+      phase.territories.forEach((terr) => {
+        tracePoly(tctx, terr.pts);
+        tctx.fillStyle = terr.color;
+        tctx.fill();
+        tctx.strokeStyle = terr.stroke || '#f0c97e';
+        tctx.lineWidth = 4;
+        tctx.stroke();
+      });
+
+      // Bayangan pegunungan halus di atas daratan
+      for (const ridge of MOUNTAIN_RIDGES) {
+        tctx.beginPath();
+        const [sx, sy] = lonLatToCanvas(ridge.pts[0][0], ridge.pts[0][1]);
+        tctx.moveTo(sx, sy);
+        for (let i = 1; i < ridge.pts.length; i++) {
+          const [x, y] = lonLatToCanvas(ridge.pts[i][0], ridge.pts[i][1]);
+          tctx.lineTo(x, y);
+        }
+        tctx.strokeStyle = 'rgba(20, 15, 12, 0.25)';
+        tctx.lineWidth = 22;
+        tctx.lineCap = 'round';
+        tctx.stroke();
+        tctx.strokeStyle = 'rgba(245, 232, 208, 0.16)';
+        tctx.lineWidth = 6;
+        tctx.stroke();
+      }
+
+      // Sungai Besar (Rhein, Danube, Nil, Efrat, Tigris)
+      tctx.strokeStyle = 'rgba(72, 148, 196, 0.85)';
+      tctx.lineWidth = 4.5;
+      tctx.lineCap = 'round';
+      tctx.lineJoin = 'round';
+      for (const r of RIVERS) {
+        tctx.beginPath();
+        const [rx, ry] = lonLatToCanvas(r[0][0], r[0][1]);
+        tctx.moveTo(rx, ry);
+        for (let i = 1; i < r.length; i++) {
+          const [x, y] = lonLatToCanvas(r[i][0], r[i][1]);
+          tctx.lineTo(x, y);
+        }
+        tctx.stroke();
+      }
+
+      // Garis Pemisah Permanen 395 M (Khusus Fase 6 & 7)
+      if (phase.id === 'fase-6' || phase.id === 'fase-7') {
+        tctx.save();
+        tctx.setLineDash([14, 10]);
+        tctx.strokeStyle = '#ffd166';
+        tctx.lineWidth = 6;
+        tctx.beginPath();
+        const [lx1, ly1] = lonLatToCanvas(18.8, 46.2);
+        const [lx2, ly2] = lonLatToCanvas(19.5, 42.0);
+        const [lx3, ly3] = lonLatToCanvas(18.0, 32.0);
+        tctx.moveTo(lx1, ly1);
+        tctx.lineTo(lx2, ly2);
+        tctx.lineTo(lx3, ly3);
+        tctx.stroke();
+        tctx.restore();
+      }
+
+      // Garis Tembok Hadrianus pada Fase 3 ke atas
+      if (['fase-3', 'fase-4', 'fase-5', 'fase-6'].includes(phase.id)) {
+        const [hx1, hy1] = lonLatToCanvas(-3.6, 54.9);
+        const [hx2, hy2] = lonLatToCanvas(-1.4, 55.0);
+        tctx.strokeStyle = '#ffe6a3';
+        tctx.lineWidth = 7;
+        tctx.beginPath();
+        tctx.moveTo(hx1, hy1);
+        tctx.lineTo(hx2, hy2);
+        tctx.stroke();
+      }
+
+      // Tempelkan daratan ke peta utama + efek glow tepi pantai
+      pctx.save();
+      pctx.shadowColor = 'rgba(212, 164, 90, 0.35)';
+      pctx.shadowBlur = 14;
+      pctx.drawImage(terrCanvas, 0, 0);
+      pctx.restore();
+
+      // Label Wilayah Kecil Elegan
+      pctx.save();
+      pctx.font = '700 22px "Cinzel", Georgia, serif';
+      pctx.textAlign = 'center';
+      pctx.fillStyle = 'rgba(255, 244, 218, 0.62)';
+      const labels = [
+        ['HISPANIA', -3.8, 40.2],
+        ['GALLIA', 2.4, 46.6],
+        ['ITALIA', 12.6, 43.2],
+        ['ANATOLIA', 33.4, 39.2],
+        ['AEGYPTUS', 30.2, 28.4],
+        ['AFRICA', 9.0, 34.4],
+        ['GERMANIA', 10.6, 52.0]
+      ];
+      labels.forEach(([txt, lon, lat]) => {
+        const [tx, ty] = lonLatToCanvas(lon, lat);
+        pctx.fillText(txt, tx, ty);
+      });
+      pctx.restore();
+
+      mapTexture.needsUpdate = true;
+    }
+
+    /* -----------------------------------------------------------
+       5. INISIALISASI SCENE THREE.JS, KAMERA, PENCAHAYAAN MUSEUM
+       ----------------------------------------------------------- */
+    const container = document.getElementById('canvas-container');
+    let scene, camera, renderer, controls;
+
+    try {
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(CAMERA_FOV, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.copy(DEFAULT_CAM_POS);
+
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.18;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.localClippingEnabled = true;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.copy(DEFAULT_TARGET);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.minDistance = 2.0;
+      controls.maxDistance = 12.5;
+      controls.maxPolarAngle = Math.PI * 0.48;
+      controls.autoRotate = true;
+      controls.autoRotateSpeed = 0.35;
+    } catch (err) {
+      document.getElementById('loader-title').textContent = 'WebGL tidak tersedia';
+      console.error(err);
+    }
+
+    // Pencahayaan Studio Museum Romawi (Warm Gold Key + Cool Fill + Crimson Rim)
+    const hemiLight = new THREE.HemisphereLight(0xc2d5e8, 0x3b2218, 0.78);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffe0ad, 2.25);
+    keyLight.position.set(4.5, 8.2, 5.2);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 20;
+    keyLight.shadow.camera.left = -4.5;
+    keyLight.shadow.camera.right = 4.5;
+    keyLight.shadow.camera.top = 3.5;
+    keyLight.shadow.camera.bottom = -3.5;
+    keyLight.shadow.bias = -0.0004;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0x7ca6d4, 0.92);
+    fillLight.position.set(-5.8, 4.0, 2.8);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xd96b57, 1.35);
+    rimLight.position.set(-1.5, 4.5, -6.5);
+    scene.add(rimLight);
+
+    scene.add(new THREE.AmbientLight(0x28232c, 0.38));
+
+    // Clipping Plane untuk mode Potong Stratigrafi
+    const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.2);
+    const clipFrame = new THREE.Mesh(
+      new THREE.PlaneGeometry(MAP_D + 0.85, 1.4),
+      new THREE.MeshBasicMaterial({
+        color: 0xd4a45a,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    clipFrame.rotation.y = Math.PI / 2;
+    clipFrame.position.set(0.2, BASE_Y + 0.1, 0);
+    clipFrame.visible = false;
+    scene.add(clipFrame);
+
+    /* -----------------------------------------------------------
+       6. MEJA RELIEF PETA 3D, BINGKAI PERUNGGU & STRATIGRAFI
+       ----------------------------------------------------------- */
+    const mapTableGroup = new THREE.Group();
+    const sliceableMaterials = [];
+    const terrainMaterials = [];
+
+    // Permukaan Terrain Displaced
+    const terrainGeo = new THREE.PlaneGeometry(MAP_W, MAP_D, 180, 120);
+    terrainGeo.rotateX(-Math.PI / 2);
+    const posAttr = terrainGeo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const wx = posAttr.getX(i);
+      const wz = posAttr.getZ(i);
+      const lon = LON_MIN + (wx / MAP_W + 0.5) * (LON_MAX - LON_MIN);
+      const lat = LAT_MAX - (wz / MAP_D + 0.5) * (LAT_MAX - LAT_MIN);
+      const elev = getElevationAtLonLat(lon, lat);
+      posAttr.setY(i, elev);
+    }
+    terrainGeo.computeVertexNormals();
+
+    const terrainMat = new THREE.MeshStandardMaterial({
+      map: mapTexture,
+      roughnessMap: roughTexture,
+      roughness: 0.82,
+      metalness: 0.12,
+      side: THREE.DoubleSide,
+      clippingPlanes: []
+    });
+    sliceableMaterials.push(terrainMat);
+    terrainMaterials.push(terrainMat);
+
+    const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+    terrainMesh.position.y = BASE_Y;
+    terrainMesh.receiveShadow = true;
+    terrainMesh.castShadow = true;
+    mapTableGroup.add(terrainMesh);
+
+    // Lapisan Stratigrafi di Bawah Peta (Terlihat jelas saat Cross-Section / X-Ray!)
+    const strataColors = [
+      { y: -0.14, h: 0.16, color: 0x3f3328 }, // Fondasi Tanah & Batu Kapur
+      { y: -0.32, h: 0.2, color: 0x292220 },  // Lapisan Basal Vulkanik
+      { y: -0.5, h: 0.16, color: 0x161419 }   // Slab Obsidian Museum
+    ];
+    strataColors.forEach((st) => {
+      const sMat = new THREE.MeshStandardMaterial({
+        color: st.color,
+        roughness: 0.85,
+        metalness: 0.15,
+        side: THREE.DoubleSide,
+        clippingPlanes: []
+      });
+      sliceableMaterials.push(sMat);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(MAP_W + 0.04, st.h, MAP_D + 0.04), sMat);
+      slab.position.y = BASE_Y + st.y;
+      slab.receiveShadow = true;
+      mapTableGroup.add(slab);
+    });
+
+    // Bingkai Perunggu / Kuningan Museum di sekeliling Peta
+    const frameMat = new THREE.MeshStandardMaterial({
+      color: 0xd4a45a,
+      roughness: 0.3,
+      metalness: 0.85,
+      emissive: 0x3b260b,
+      emissiveIntensity: 0.25,
+      clippingPlanes: []
+    });
+    sliceableMaterials.push(frameMat);
+
+    const rimThick = 0.18;
+    const rimH = 0.62;
+    const northFrame = new THREE.Mesh(new THREE.BoxGeometry(MAP_W + rimThick * 2, rimH, rimThick), frameMat);
+    northFrame.position.set(0, BASE_Y - 0.24, -MAP_D / 2 - rimThick / 2);
+    const southFrame = northFrame.clone();
+    southFrame.position.z = MAP_D / 2 + rimThick / 2;
+    const westFrame = new THREE.Mesh(new THREE.BoxGeometry(rimThick, rimH, MAP_D), frameMat);
+    westFrame.position.set(-MAP_W / 2 - rimThick / 2, BASE_Y - 0.24, 0);
+    const eastFrame = westFrame.clone();
+    eastFrame.position.x = MAP_W / 2 + rimThick / 2;
+    mapTableGroup.add(northFrame, southFrame, westFrame, eastFrame);
+
+    // Kaki Pedestal Silinder Gelap Elegan di bawah Meja Peta
+    const pedestalMat = new THREE.MeshStandardMaterial({
+      color: 0x151319,
+      roughness: 0.72,
+      metalness: 0.25
+    });
+    const pedCol = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.15, 1.35, 48), pedestalMat);
+    pedCol.position.y = BASE_Y - 1.28;
+    mapTableGroup.add(pedCol);
+    const pedRing = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.03, 12, 64), frameMat);
+    pedRing.rotation.x = Math.PI / 2;
+    pedRing.position.y = BASE_Y - 0.62;
+    mapTableGroup.add(pedRing);
+
+    scene.add(mapTableGroup);
+
+    // Partikel Debu Emas / Atmosfer Museum
+    const dustCount = 220;
+    const dustPos = new Float32Array(dustCount * 3);
+    for (let i = 0; i < dustCount; i++) {
+      dustPos[i * 3] = (Math.random() - 0.5) * 14;
+      dustPos[i * 3 + 1] = (Math.random() - 0.25) * 6;
+      dustPos[i * 3 + 2] = (Math.random() - 0.5) * 11;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    const dustPoints = new THREE.Points(
+      dustGeo,
+      new THREE.PointsMaterial({
+        color: 0xd4a45a,
+        size: 0.028,
+        transparent: true,
+        opacity: 0.45,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    scene.add(dustPoints);
+
+    /* -----------------------------------------------------------
+       7. JARINGAN JALAN VIA ROMANA (MENYALA DI MODE TAKTIS / X-RAY)
+       ----------------------------------------------------------- */
+    const roadsGroup = new THREE.Group();
+    const roadMat = new THREE.MeshBasicMaterial({
+      color: 0xffd166,
+      transparent: true,
+      opacity: 0.28,
+      depthTest: false
+    });
+    VIA_ROMANA_PATHS.forEach((path) => {
+      const pts3 = path.map(([lon, lat]) => {
+        const elev = Math.max(0.015, getElevationAtLonLat(lon, lat));
+        return lonLatToWorld(lon, lat, elev + 0.02);
+      });
+      const curve = new THREE.CatmullRomCurve3(pts3);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.011, 6, false), roadMat);
+      roadsGroup.add(tube);
+    });
+    mapTableGroup.add(roadsGroup);
+
+    /* -----------------------------------------------------------
+       8. MINIATUR ARSITEKTUR 3D BERSEJARAH DI TITIK KOORDINAT PETA
+       ----------------------------------------------------------- */
+    const monumentsMap = {};
+    const marbleMat = new THREE.MeshStandardMaterial({
+      color: 0xf2e4ca,
+      roughness: 0.4,
+      metalness: 0.15,
+      emissive: 0x3b2810,
+      emissiveIntensity: 0.2,
+      clippingPlanes: []
+    });
+    const goldAccentMat = new THREE.MeshStandardMaterial({
+      color: 0xf5c85b,
+      roughness: 0.25,
+      metalness: 0.85,
+      emissive: 0x8a5b14,
+      emissiveIntensity: 0.55,
+      clippingPlanes: []
+    });
+    sliceableMaterials.push(marbleMat, goldAccentMat);
+
+    function registerMonument(key, lon, lat, builderFn) {
+      const g = new THREE.Group();
+      const elev = Math.max(0.03, getElevationAtLonLat(lon, lat));
+      const wp = lonLatToWorld(lon, lat, elev);
+      g.position.copy(wp);
+      builderFn(g);
+
+      // Ring beacon halus di dasar monumen
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.11, 0.145, 28),
+        new THREE.MeshBasicMaterial({ color: 0xf5c85b, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.01;
+      g.add(ring);
+      g.userData.ring = ring;
+      g.visible = false;
+      mapTableGroup.add(g);
+      monumentsMap[key] = g;
+    }
+
+    // Colosseum (Roma)
+    registerMonument('roma', 12.5, 41.9, (g) => {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.1, 0.09, 20), marbleMat);
+      base.position.y = 0.045;
+      const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.095, 18), new THREE.MeshStandardMaterial({ color: 0x3b1f1c }));
+      inner.position.y = 0.048;
+      const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.03), goldAccentMat);
+      finial.position.y = 0.15;
+      g.add(base, inner, finial);
+    });
+
+    // Konstantinopel (Kubah Agung & Menara)
+    registerMonument('konstantinopel', 28.98, 41.01, (g) => {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.08, 0.15), marbleMat);
+      base.position.y = 0.04;
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.072, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), goldAccentMat);
+      dome.position.y = 0.08;
+      g.add(base, dome);
+      [[-0.08,-0.08],[0.08,-0.08],[-0.08,0.08],[0.08,0.08]].forEach(([x,z]) => {
+        const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.17, 6), marbleMat);
+        sp.position.set(x, 0.085, z);
+        g.add(sp);
+      });
+    });
+
+    // Alexandria (Mercusuar Pharos)
+    registerMonument('alexandria', 29.9, 31.2, (g) => {
+      const t1 = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.11, 0.065), marbleMat);
+      t1.position.y = 0.055;
+      const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.08, 8), marbleMat);
+      t2.position.y = 0.145;
+      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 10), goldAccentMat);
+      flame.position.y = 0.2;
+      g.add(t1, t2, flame);
+    });
+
+    // Tembok Hadrianus
+    registerMonument('hadrian', -2.4, 55.0, (g) => {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.055, 0.03), marbleMat);
+      wall.position.y = 0.028;
+      g.add(wall);
+      [-0.12, 0, 0.12].forEach((x) => {
+        const fort = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.085, 0.045), goldAccentMat);
+        fort.position.set(x, 0.042, 0);
+        g.add(fort);
+      });
+    });
+
+    // Palmyra (Kolonade)
+    registerMonument('palmyra', 38.27, 34.55, (g) => {
+      [-0.06, -0.02, 0.02, 0.06].forEach((x) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.13, 8), marbleMat);
+        col.position.set(x, 0.065, 0);
+        g.add(col);
+      });
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.022, 0.035), goldAccentMat);
+      lintel.position.y = 0.135;
+      g.add(lintel);
+    });
+
+    // Ravenna & Ibu Kota Tetrarki
+    ['ravenna', 'trier', 'milan', 'sirmium', 'nicomedia'].forEach((key) => {
+      const coords = {
+        ravenna: [12.2, 44.42],
+        trier: [6.64, 49.75],
+        milan: [9.19, 45.46],
+        sirmium: [19.6, 44.97],
+        nicomedia: [29.9, 40.77]
+      }[key];
+      registerMonument(key, coords[0], coords[1], (g) => {
+        const cit = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.09, 0.085), marbleMat);
+        cit.position.y = 0.045;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.07, 4), goldAccentMat);
+        cap.rotation.y = Math.PI / 4;
+        cap.position.y = 0.12;
+        g.add(cit, cap);
+      });
+    });
+
+    // Grup Panah Ekspansi / Invasi 3D (Dihapus & dibangun ulang per fase)
+    const arrowsGroup = new THREE.Group();
+    mapTableGroup.add(arrowsGroup);
+
+    function rebuildArrowsForPhase(phase) {
+      while (arrowsGroup.children.length > 0) {
+        const child = arrowsGroup.children[0];
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) child.material.dispose();
+        arrowsGroup.remove(child);
+      }
+
+      phase.arrows.forEach((ar) => {
+        const pStart = lonLatToWorld(ar.from[0], ar.from[1], 0.12);
+        const pEnd = lonLatToWorld(ar.to[0], ar.to[1], 0.12);
+        const pMid = pStart.clone().lerp(pEnd, 0.5);
+        pMid.y += 0.32 + pStart.distanceTo(pEnd) * 0.09;
+
+        const curve = new THREE.QuadraticBezierCurve3(pStart, pMid, pEnd);
+        const mat = new THREE.MeshStandardMaterial({
+          color: ar.color,
+          emissive: ar.color,
+          emissiveIntensity: 0.55,
+          roughness: 0.35
+        });
+        const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 26, 0.014, 8, false), mat);
+        arrowsGroup.add(tube);
+
+        const tan = curve.getTangentAt(1.0);
+        const head = new THREE.Mesh(new THREE.ConeGeometry(0.046, 0.12, 10), mat);
+        head.position.copy(pEnd);
+        head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
+        arrowsGroup.add(head);
+      });
+    }
+
+    /* -----------------------------------------------------------
+       9. STATE APLIKASI, HOTSPOT 2D/3D & MODE VISUAL
+       ----------------------------------------------------------- */
+    let currentPhaseIdx = 0;
+    let currentPhase = PHASES[0];
+    let hotspotElements = [];
+    let activeHotspotIndex = -1;
+
+    let isClipActive = false;
+    let isXrayActive = false;
+    let isWireActive = false;
+    let isQuizMode = false;
+    let autoplayTimer = null;
+
+    let camLerpActive = false;
+    const camGoalPos = new THREE.Vector3();
+    const camGoalTarget = new THREE.Vector3();
+
+    const hotspotsLayer = document.getElementById('hotspots-layer');
+    const loadingOverlay = document.getElementById('loading-overlay');
+    const loaderTitle = document.getElementById('loader-title');
+
+    function applyVisualModes() {
+      sliceableMaterials.forEach((m) => {
+        m.clippingPlanes = isClipActive ? [clipPlane] : [];
+        m.needsUpdate = true;
+      });
+      terrainMaterials.forEach((m) => {
+        m.wireframe = isWireActive;
+        if (isXrayActive) {
+          m.transparent = true;
+          m.opacity = 0.42;
+          m.depthWrite = false;
+        } else {
+          m.transparent = false;
+          m.opacity = 1.0;
+          m.depthWrite = true;
+        }
+        m.needsUpdate = true;
+      });
+      roadMat.opacity = isXrayActive ? 0.95 : 0.24;
+      clipFrame.visible = isClipActive;
+    }
+
+    function buildHotspotDOM(phase) {
+      hotspotsLayer.innerHTML = '';
+      hotspotElements = phase.hotspots.map((hs, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hotspot-pin';
+        btn.innerHTML = `<span class="hotspot-dot">${idx + 1}</span><span class="hotspot-label">${hs.name}</span>`;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          onHotspotClick(idx);
+        });
+        hotspotsLayer.appendChild(btn);
+        return btn;
+      });
+    }
+
+    function updateHotspotsProjection() {
+      if (!hotspotElements.length || !camera) return;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const tmp = new THREE.Vector3();
+
+      currentPhase.hotspots.forEach((hs, idx) => {
+        const el = hotspotElements[idx];
+        if (!el) return;
+        const elev = Math.max(0.06, getElevationAtLonLat(hs.lon, hs.lat));
+        tmp.copy(lonLatToWorld(hs.lon, hs.lat, elev + 0.14));
+
+        const clipped = isClipActive && clipPlane.distanceToPoint(tmp) < -0.02;
+        el.classList.toggle('hidden-by-clip', clipped);
+
+        const dist = tmp.distanceTo(camera.position);
+        el.classList.toggle('occluded', dist > 9.5);
+
+        tmp.project(camera);
+        const sx = (tmp.x * 0.5 + 0.5) * w;
+        const sy = (-tmp.y * 0.5 + 0.5) * h;
+
+        el.style.left = `${sx}px`;
+        el.style.top = `${sy}px`;
+        el.style.display = tmp.z > 1 ? 'none' : 'flex';
+      });
+    }
+
+    function focusCameraOnHotspot(idx) {
+      const hs = currentPhase.hotspots[idx];
+      if (!hs) return;
+      const elev = Math.max(0.05, getElevationAtLonLat(hs.lon, hs.lat));
+      const targetPt = lonLatToWorld(hs.lon, hs.lat, elev);
+
+      camGoalTarget.copy(targetPt);
+      camGoalPos.copy(targetPt).add(new THREE.Vector3(-0.15, 2.35, 2.65));
+      camLerpActive = true;
+      controls.autoRotate = false;
+      document.getElementById('btn-rotate').classList.remove('active');
+    }
+
+    function showTooltip(idx) {
+      const hs = currentPhase.hotspots[idx];
+      if (!hs) return;
+      document.getElementById('tooltip-badge').textContent = `FASE ${currentPhase.roman} · PIN #${idx + 1}`;
+      document.getElementById('tooltip-title').textContent = hs.name;
+      document.getElementById('tooltip-latin').textContent = hs.latin;
+      document.getElementById('tooltip-desc').textContent = hs.desc;
+      document.getElementById('hotspot-tooltip').classList.add('visible');
+    }
+
+    function hideTooltip() {
+      document.getElementById('hotspot-tooltip').classList.remove('visible');
+      activeHotspotIndex = -1;
+      hotspotElements.forEach((el) => el.classList.remove('active'));
+      document.querySelectorAll('.structure-item').forEach((el) => el.classList.remove('active'));
+    }
+
+    function onHotspotClick(idx) {
+      if (isQuizMode) {
+        handleQuizAnswer(idx);
+        return;
+      }
+      MuseumAudio.playPinClick();
+      activeHotspotIndex = idx;
+      hotspotElements.forEach((el, i) => el.classList.toggle('active', i === idx));
+      document.querySelectorAll('.structure-item').forEach((el, i) => el.classList.toggle('active', i === idx));
+      focusCameraOnHotspot(idx);
+      showTooltip(idx);
+    }
+
+    /* -----------------------------------------------------------
+       10. RENDER UI PANEL KANAN, STRIP 7 FASE & KUIS PETA 3D
+       ----------------------------------------------------------- */
+    function renderPhaseStrip() {
+      const strip = document.getElementById('phase-strip');
+      strip.innerHTML = PHASES.map((ph, idx) => `
+        <button class="phase-chip ${idx === currentPhaseIdx ? 'active' : ''}" data-idx="${idx}" type="button">
+          <span class="chip-num">${ph.roman}.</span>
+          <span>${ph.shortTitle}</span>
+          <span class="chip-year">${ph.yearShort}</span>
+        </button>
+      `).join('');
+
+      strip.querySelectorAll('.phase-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          stopAutoplay();
+          loadPhase(Number(btn.dataset.idx));
+        });
+      });
+    }
+
+    function renderLegend(phase) {
+      const leg = document.getElementById('map-legend');
+      leg.innerHTML = `<div class="legend-title">Peta Wilayah · Fase ${phase.roman}</div>` +
+        phase.legend.map((it) => `
+          <div class="legend-item">
+            <span class="legend-swatch" style="background:${it.color}"></span>
+            <span>${it.label}</span>
+          </div>
+        `).join('');
+    }
+
+    function renderPanelInfo(phase) {
+      document.getElementById('ui-phase-badge').textContent = `FASE ${phase.roman}`;
+      document.getElementById('ui-status-badge').textContent = phase.status;
+      document.getElementById('ui-phase-name').textContent = phase.name;
+      document.getElementById('ui-phase-period').textContent = phase.period;
+      document.getElementById('ui-span-label').textContent = phase.spanLabel;
+      document.getElementById('timeline-span').style.left = `${phase.timelineLeft}%`;
+      document.getElementById('timeline-span').style.width = `${phase.timelineWidth}%`;
+      document.getElementById('ui-capital').textContent = phase.capital;
+      document.getElementById('ui-area').textContent = phase.area;
+
+      document.getElementById('btn-prev-phase').disabled = currentPhaseIdx === 0;
+      document.getElementById('btn-next-phase').disabled = currentPhaseIdx === PHASES.length - 1;
+
+      // Tab Peta & Tokoh
+      const locPane = document.getElementById('tab-locations');
+      locPane.innerHTML = `
+        <div class="figures-title">Tokoh Kunci</div>
+        <div class="figures-wrap">
+          ${phase.figures.map((f) => `<span class="figure-chip">${f.name} <small>${f.role}</small></span>`).join('')}
+        </div>
+        <div class="figures-title">Titik Strategis Peta (Klik untuk Zoom)</div>
+        ${phase.hotspots.map((hs, idx) => `
+          <div class="structure-item" data-idx="${idx}">
+            <div class="struct-num">${idx + 1}</div>
+            <div>
+              <div class="struct-name">${hs.name}</div>
+              <div class="struct-latin">${hs.latin}</div>
+              <div class="struct-desc">${hs.desc}</div>
+            </div>
+          </div>
+        `).join('')}
+      `;
+
+      locPane.querySelectorAll('.structure-item').forEach((item) => {
+        item.addEventListener('click', () => onHotspotClick(Number(item.dataset.idx)));
+      });
+
+      // Tab Narasi & Fakta
+      const storyPane = document.getElementById('tab-story');
+      storyPane.innerHTML = `
+        <div class="narrate-story-bar">
+          <div class="narrate-story-text">Dengarkan ringkasan suara pemandu museum untuk Fase ${phase.roman} secara offline.</div>
+          <button class="narrate-story-btn" id="story-narrate-btn" type="button">${NarrationEngine.speaking ? '⏹ Hentikan Narasi' : '🎙️ Putar Narasi'}</button>
+        </div>
+        <div class="info-section">
+          <h4>Ringkasan Fase ${phase.roman}</h4>
+          <p>${phase.summary}</p>
+        </div>
+        <div class="info-section">
+          <h4>Dinamika Militer &amp; Politik</h4>
+          <p>${phase.storyDetail}</p>
+        </div>
+        <div class="highlight-box">
+          <div class="highlight-box-title">🏛️ Peninggalan &amp; Dampak Sejarah</div>
+          <p>${phase.legacy}</p>
+        </div>
+        ${phase.byzantiumNote ? `
+          <div class="byzantium-note">
+            <div class="byzantium-note-title">📌 Catatan Kekaisaran Timur (Bizantium)</div>
+            <p>${phase.byzantiumNote}</p>
+          </div>
+        ` : ''}
+      `;
+      const storyNarBtn = document.getElementById('story-narrate-btn');
+      if (storyNarBtn) {
+        storyNarBtn.addEventListener('click', () => NarrationEngine.speakCurrentPhase());
+      }
+
+      renderEmperorsPanel();
+      initQuizForPhase();
+    }
+
+    // Panel Daftar Dinasti & Kaisar Lengkap (Pencarian + Filter + Lompat Fase)
+    let emperorFilterMode = 'all'; // 'all' | 'phase'
+    let emperorSearchQuery = '';
+    let emperorShellMounted = false;
+
+    function ensureEmperorShell() {
+      if (emperorShellMounted) return;
+      const pane = document.getElementById('tab-emperors');
+      pane.innerHTML = `
+        <div class="emperor-toolbar">
+          <input type="search" class="emperor-search" id="emperor-search-input" placeholder="Cari nama kaisar, dinasti, atau tahun (mis. Trajanus)..." aria-label="Cari kaisar atau dinasti" />
+          <div class="emperor-filter-row">
+            <div class="emperor-filter-pills">
+              <button type="button" class="emperor-filter-btn active" data-efilter="all">Semua Dinasti</button>
+              <button type="button" class="emperor-filter-btn" data-efilter="phase">Fase Aktif</button>
+            </div>
+            <span class="emperor-count" id="emperor-count-label">0 Kaisar</span>
+          </div>
+        </div>
+        <div id="emperor-results"></div>
+      `;
+
+      document.getElementById('emperor-search-input').addEventListener('input', (e) => {
+        emperorSearchQuery = e.target.value.trim().toLowerCase();
+        renderEmperorsPanel();
+      });
+
+      pane.querySelectorAll('.emperor-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          MuseumAudio.playUiClick();
+          emperorFilterMode = btn.dataset.efilter;
+          pane.querySelectorAll('.emperor-filter-btn').forEach((b) => b.classList.toggle('active', b === btn));
+          renderEmperorsPanel();
+        });
+      });
+
+      emperorShellMounted = true;
+    }
+
+    function renderEmperorsPanel() {
+      ensureEmperorShell();
+      const resultsEl = document.getElementById('emperor-results');
+      let totalVisible = 0;
+
+      const filteredDynasties = DYNASTIES_DATA.map((dyn) => {
+        if (emperorFilterMode === 'phase' && dyn.phaseIdx !== currentPhaseIdx) {
+          return null;
+        }
+        const matchedEmperors = dyn.emperors.filter((emp) => {
+          if (!emperorSearchQuery) return true;
+          const haystack = `${dyn.title} ${dyn.span} ${emp.name} ${emp.reign} ${emp.role} ${emp.note}`.toLowerCase();
+          return haystack.includes(emperorSearchQuery);
+        });
+        if (!matchedEmperors.length) return null;
+        totalVisible += matchedEmperors.length;
+        return { ...dyn, emperors: matchedEmperors };
+      }).filter(Boolean);
+
+      document.getElementById('emperor-count-label').textContent = `${totalVisible} Tokoh / Kaisar`;
+
+      if (!filteredDynasties.length) {
+        resultsEl.innerHTML = `<div class="empty-emperors">Tidak ada dinasti atau kaisar yang cocok dengan pencarian "<strong>${emperorSearchQuery}</strong>".</div>`;
+        return;
+      }
+
+      resultsEl.innerHTML = filteredDynasties.map((dyn) => {
+        const isCurrent = dyn.phaseIdx === currentPhaseIdx;
+        return `
+          <section class="dynasty-block ${isCurrent ? 'current-phase' : ''}">
+            <div class="dynasty-header">
+              <div>
+                <div class="dynasty-title">${dyn.title}</div>
+                <div class="dynasty-span">${dyn.span} · Terkait Fase ${PHASES[dyn.phaseIdx].roman}</div>
+              </div>
+              <button type="button" class="dynasty-jump-btn" data-phase="${dyn.phaseIdx}">
+                ${isCurrent ? '✓ Aktif' : 'Lihat Peta →'}
+              </button>
+            </div>
+            <div class="dynasty-list">
+              ${dyn.emperors.map((emp) => `
+                <div class="emperor-card" role="button" tabindex="0">
+                  <div class="emperor-top">
+                    <span class="emperor-name">${emp.name}</span>
+                    <span class="emperor-reign">${emp.reign}</span>
+                  </div>
+                  <div class="emperor-role">${emp.role}</div>
+                  <div class="emperor-detail">
+                    <p>${emp.note}</p>
+                    <div class="emperor-detail-actions">
+                      <button type="button" class="emp-mini-btn emp-speak-btn" data-speech="${emp.name}, memerintah ${emp.reign}. ${emp.role}. ${emp.note}" data-label="${emp.name}">🔊 Bacakan</button>
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        `;
+      }).join('');
+
+      resultsEl.querySelectorAll('.dynasty-jump-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const pIdx = Number(btn.dataset.phase);
+          if (pIdx !== currentPhaseIdx) {
+            stopAutoplay();
+            loadPhase(pIdx);
+          }
+        });
+      });
+
+      resultsEl.querySelectorAll('.emperor-card').forEach((card) => {
+        const toggleCard = () => {
+          MuseumAudio.playUiClick();
+          card.classList.toggle('expanded');
+        };
+        card.addEventListener('click', toggleCard);
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleCard();
+          }
+        });
+      });
+
+      resultsEl.querySelectorAll('.emp-speak-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          NarrationEngine.speak(btn.dataset.speech, btn.dataset.label);
+        });
+      });
+    }
+
+    // Kuis Peta 3D
+    let quizOrder = [];
+    let quizIndex = 0;
+    let quizScore = 0;
+    let quizCorrect = 0;
+    let quizWrong = 0;
+    let quizAnswered = false;
+
+    function initQuizForPhase() {
+      quizOrder = [0, 1, 2, 3, 4].sort(() => Math.random() - 0.5);
+      quizIndex = 0;
+      quizScore = 0;
+      quizCorrect = 0;
+      quizWrong = 0;
+      updateQuizUI();
+      showQuizQuestion();
+    }
+
+    function updateQuizUI() {
+      document.getElementById('quiz-score').textContent = quizScore;
+      document.getElementById('quiz-correct').textContent = quizCorrect;
+      document.getElementById('quiz-wrong').textContent = quizWrong;
+    }
+
+    function showQuizQuestion() {
+      quizAnswered = false;
+      hotspotElements.forEach((el) => el.classList.remove('quiz-correct', 'quiz-wrong'));
+      const fb = document.getElementById('quiz-feedback');
+      fb.className = 'quiz-feedback';
+      fb.innerHTML = '';
+      document.getElementById('quiz-next-btn').style.display = 'none';
+
+      if (quizIndex >= quizOrder.length) {
+        document.getElementById('quiz-progress').textContent = 'KUIS SELESAI';
+        document.getElementById('quiz-question').textContent = `Luar biasa! Anda meraih skor ${quizScore} / 100 pada Fase ${currentPhase.roman} (${currentPhase.shortTitle}).`;
+        const nextBtn = document.getElementById('quiz-next-btn');
+        nextBtn.textContent = 'Ulangi Kuis Fase Ini';
+        nextBtn.style.display = 'block';
+        return;
+      }
+
+      const targetIdx = quizOrder[quizIndex];
+      const hs = currentPhase.hotspots[targetIdx];
+      document.getElementById('quiz-progress').textContent = `SOAL ${quizIndex + 1} DARI ${quizOrder.length}`;
+      document.getElementById('quiz-question').textContent = `Tunjukkan lokasi di peta 3D untuk "${hs.name}" (${hs.latin})!`;
+    }
+
+    function handleQuizAnswer(clickedIdx) {
+      if (quizAnswered || quizIndex >= quizOrder.length) return;
+      quizAnswered = true;
+      const targetIdx = quizOrder[quizIndex];
+      const hs = currentPhase.hotspots[targetIdx];
+      const fb = document.getElementById('quiz-feedback');
+
+      if (clickedIdx === targetIdx) {
+        quizScore += 20;
+        quizCorrect += 1;
+        MuseumAudio.playQuizResult(true);
+        hotspotElements[clickedIdx].classList.add('quiz-correct');
+        fb.className = 'quiz-feedback correct';
+        fb.innerHTML = `<strong>✅ Benar!</strong> Pin #${targetIdx + 1} adalah <em>${hs.name}</em>. ${hs.desc}`;
+      } else {
+        quizWrong += 1;
+        MuseumAudio.playQuizResult(false);
+        hotspotElements[clickedIdx].classList.add('quiz-wrong');
+        hotspotElements[targetIdx].classList.add('quiz-correct');
+        fb.className = 'quiz-feedback wrong';
+        fb.innerHTML = `<strong>❌ Kurang tepat.</strong> Lokasi yang benar adalah <strong>Pin #${targetIdx + 1} (${hs.name})</strong>. ${hs.desc}`;
+      }
+      updateQuizUI();
+      const nextBtn = document.getElementById('quiz-next-btn');
+      nextBtn.textContent = quizIndex + 1 >= quizOrder.length ? 'Lihat Hasil →' : 'Soal Berikutnya →';
+      nextBtn.style.display = 'block';
+    }
+
+    document.getElementById('quiz-next-btn').addEventListener('click', () => {
+      if (quizIndex >= quizOrder.length) initQuizForPhase();
+      else {
+        quizIndex += 1;
+        showQuizQuestion();
+      }
+    });
+
+    /* -----------------------------------------------------------
+       11. PERPINDAHAN FASE, PUTAR KRONOLOGI & EVENT LISTENER
+       ----------------------------------------------------------- */
+    function loadPhase(idx) {
+      currentPhaseIdx = Math.max(0, Math.min(PHASES.length - 1, idx));
+      const phase = PHASES[currentPhaseIdx];
+      currentPhase = phase;
+      NarrationEngine.stop();
+
+      loaderTitle.textContent = `FASE ${phase.roman}: ${phase.shortTitle.toUpperCase()}...`;
+      loadingOverlay.classList.add('visible');
+      hideTooltip();
+
+      setTimeout(() => {
+        paintMapTextureForPhase(phase);
+        rebuildArrowsForPhase(phase);
+        Object.entries(monumentsMap).forEach(([key, grp]) => {
+          grp.visible = phase.activeMonuments.includes(key);
+        });
+        MuseumAudio.playPhaseTransition(currentPhaseIdx);
+
+        applyVisualModes();
+        renderPhaseStrip();
+        renderLegend(phase);
+        renderPanelInfo(phase);
+        buildHotspotDOM(phase);
+
+        // Transisi kamera elegan sesuai fokus geografis fase
+        camGoalPos.set(phase.camPos[0], phase.camPos[1], phase.camPos[2]);
+        camGoalTarget.copy(DEFAULT_TARGET);
+        camLerpActive = true;
+
+        setTimeout(() => loadingOverlay.classList.remove('visible'), 180);
+      }, 65);
+    }
+
+    function stopAutoplay() {
+      if (autoplayTimer) {
+        clearInterval(autoplayTimer);
+        autoplayTimer = null;
+      }
+      const btn = document.getElementById('btn-autoplay');
+      btn.classList.remove('playing');
+      btn.textContent = '▶ Putar Kronologi';
+    }
+
+    document.getElementById('btn-autoplay').addEventListener('click', function () {
+      MuseumAudio.playUiClick();
+      if (autoplayTimer) {
+        stopAutoplay();
+      } else {
+        this.classList.add('playing');
+        this.textContent = '⏸ Jeda Kronologi';
+        autoplayTimer = setInterval(() => {
+          const next = (currentPhaseIdx + 1) % PHASES.length;
+          loadPhase(next);
+        }, 5500);
+      }
+    });
+
+    document.getElementById('btn-prev-phase').addEventListener('click', () => {
+      stopAutoplay();
+      if (currentPhaseIdx > 0) loadPhase(currentPhaseIdx - 1);
+    });
+
+    document.getElementById('btn-next-phase').addEventListener('click', () => {
+      stopAutoplay();
+      if (currentPhaseIdx < PHASES.length - 1) loadPhase(currentPhaseIdx + 1);
+    });
+
+    // Audio & Narator Controls
+    document.getElementById('btn-audio').addEventListener('click', () => {
+      MuseumAudio.toggle();
+    });
+
+    document.getElementById('btn-narrate').addEventListener('click', () => {
+      NarrationEngine.speakCurrentPhase();
+    });
+
+    document.getElementById('tooltip-speak-btn').addEventListener('click', () => {
+      if (activeHotspotIndex < 0) return;
+      const hs = currentPhase.hotspots[activeHotspotIndex];
+      if (!hs) return;
+      NarrationEngine.speak(`${hs.name}. ${hs.latin}. ${hs.desc}`, hs.name);
+    });
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        MuseumAudio.playUiClick();
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        const tabId = btn.dataset.tab;
+        document.getElementById(`tab-${tabId}`).classList.add('active');
+        isQuizMode = tabId === 'quiz';
+        document.body.classList.toggle('quiz-mode', isQuizMode);
+        if (isQuizMode) hideTooltip();
+      });
+    });
+
+    // Toolbar Kontrol
+    document.getElementById('btn-clip').addEventListener('click', function () {
+      MuseumAudio.playUiClick();
+      isClipActive = !isClipActive;
+      this.classList.toggle('active', isClipActive);
+      document.getElementById('clip-slider-wrap').classList.toggle('visible', isClipActive);
+      applyVisualModes();
+    });
+
+    document.getElementById('clip-slider').addEventListener('input', function () {
+      const val = parseFloat(this.value);
+      clipPlane.constant = val;
+      clipFrame.position.x = val;
+      const pct = Math.round(((val + 3.1) / 6.2) * 100);
+      document.getElementById('clip-val').textContent = `${pct}%`;
+    });
+
+    document.getElementById('btn-xray').addEventListener('click', function () {
+      MuseumAudio.playUiClick();
+      isXrayActive = !isXrayActive;
+      this.classList.toggle('active-cyan', isXrayActive);
+      applyVisualModes();
+    });
+
+    document.getElementById('btn-wire').addEventListener('click', function () {
+      MuseumAudio.playUiClick();
+      isWireActive = !isWireActive;
+      this.classList.toggle('active', isWireActive);
+      applyVisualModes();
+    });
+
+    document.getElementById('btn-rotate').addEventListener('click', function () {
+      if (!controls) return;
+      MuseumAudio.playUiClick();
+      controls.autoRotate = !controls.autoRotate;
+      this.classList.toggle('active', controls.autoRotate);
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      MuseumAudio.playUiClick();
+      hideTooltip();
+      camGoalPos.copy(DEFAULT_CAM_POS);
+      camGoalTarget.copy(DEFAULT_TARGET);
+      camLerpActive = true;
+    });
+
+    document.getElementById('tooltip-close').addEventListener('click', hideTooltip);
+
+    document.getElementById('mobile-panel-btn').addEventListener('click', () => {
+      MuseumAudio.playUiClick();
+      document.getElementById('info-panel').classList.toggle('open');
+    });
+
+    window.addEventListener('beforeunload', () => NarrationEngine.stop());
+
+    if (controls) {
+      controls.addEventListener('start', () => { camLerpActive = false; });
+    }
+
+    window.addEventListener('resize', () => {
+      if (!camera || !renderer) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    /* -----------------------------------------------------------
+       12. LOOP ANIMASI 60FPS
+       ----------------------------------------------------------- */
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      // Animasi denyut halus pada ring beacon monumen aktif
+      Object.values(monumentsMap).forEach((m, i) => {
+        if (m.visible && m.userData.ring) {
+          const s = 1 + Math.sin(t * 2.6 + i) * 0.16;
+          m.userData.ring.scale.setScalar(s);
+          m.userData.ring.material.opacity = 0.45 + Math.sin(t * 2.6 + i) * 0.25;
+        }
+      });
+
+      // Debu museum melayang perlahan
+      dustPoints.rotation.y = t * 0.015;
+      dustPoints.position.y = Math.sin(t * 0.35) * 0.12;
+
+      // Smooth Camera Lerp
+      if (camLerpActive && camera && controls) {
+        camera.position.lerp(camGoalPos, 0.07);
+        controls.target.lerp(camGoalTarget, 0.07);
+        if (camera.position.distanceTo(camGoalPos) < 0.03) {
+          camLerpActive = false;
+        }
+      }
+
+      if (controls) controls.update();
+      if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+      updateHotspotsProjection();
+    }
+
+    // Muat Fase I secara default saat dibuka
+    loadPhase(0);
+    animate();
+  </script>
+</body>
+</html>

@@ -69,16 +69,18 @@
     }
 
     function shareWhatsApp() {
+      const phone = "6287771012973";
       const pageTitle = "{{ page.title }}";
       const pageUrl = window.location.href;
-      const message = "Rekomendasi Media Ajar Interaktif:\n*" + pageTitle + "*\n\nBisa langsung dicoba di kelas atau diunduh gratis (bisa dibuka offline):\n" + pageUrl;
+      const message = "Halo Admin Ruang AI Pedagogik, saya sudah mencoba aplikasi *" + pageTitle + "* (" + pageUrl + ") dan ingin berdiskusi/bertanya.";
       
       const params = new URLSearchParams();
       params.append("text", message);
       
-      const waUrl = "https://whatsapp.com" + "/send?" + params.toString();
+      const waUrl = "https://" + "wa.me/" + phone + "?" + params.toString();
       window.open(waUrl, "_blank");
     }
+
 
   </script>
 

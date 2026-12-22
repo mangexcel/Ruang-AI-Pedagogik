@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ page.title }} - {{ site.title }}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 900px; margin: auto; padding: 20px; line-height: 1.6; color: #1e293b; }
+    .back-link { text-decoration: none; color: #2563eb; font-weight: 500; }
+    .meta { color: #64748b; font-size: 14px; margin-bottom: 20px; }
+    .app-container { border: 2px solid #2563eb; border-radius: 10px; overflow: hidden; margin: 16px 0; background: #fff; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+    iframe { width: 100%; height: 500px; border: none; display: block; }
+    .btn-group { display: flex; gap: 10px; margin: 20px 0; flex-wrap: wrap; }
+    .btn { padding: 10px 16px; background: #2563eb; color: white; text-decoration: none; border-radius: 6px; border: none; cursor: pointer; font-size: 14px; font-weight: 500; }
+    .btn:hover { background: #1d4ed8; }
+    .btn-secondary { background: #475569; }
+    .btn-secondary:hover { background: #334155; }
+    .content { background: #f8fafc; padding: 20px; border-radius: 8px; border: 1px solid #e2e8f0; margin: 24px 0; }
+    pre { background: #0f172a; color: #f8fafc; padding: 16px; border-radius: 8px; overflow-x: auto; max-height: 350px; font-size: 13px; }
+  </style>
+</head>
+<body>
+
+  <a class="back-link" href="{{ site.baseurl }}/">← Kembali ke Beranda {{ site.title }}</a>
+  <h1>{{ page.title }}</h1>
+  <div class="meta">Kategori: <strong>{{ page.category }}</strong> | Dipublikasikan: {{ page.date | date: "%d %b %Y" }}</div>
+
+  <h3>Coba Aplikasi Langsung:</h3>
+  <div class="app-container">
+    <iframe id="appFrame" src="{{ site.baseurl }}/apps/{{ page.app_file }}"></iframe>
+  </div>
+
+  <div class="btn-group">
+    <a class="btn" href="{{ site.baseurl }}/apps/{{ page.app_file }}" target="_blank">Buka Layar Penuh ↗</a>
+    <a class="btn btn-secondary" href="{{ site.baseurl }}/apps/{{ page.app_file }}" download>Unduh File HTML ⬇</a>
+    <button class="btn btn-secondary" onclick="copyAppCode()">Salin Kode HTML 📋</button>
+  </div>
+
+  <div class="content">
+    {{ content }}
+  </div>
+
+  <h3>Kode Sumber HTML (Siap Pakai):</h3>
+  <pre><code id="codeDisplay">Memuat kode aplikasi...</code></pre>
+
+  <script>
+    const appUrl = "{{ site.baseurl }}/apps/{{ page.app_file }}";
+    
+    fetch(appUrl)
+      .then(response => {
+        if (!response.ok) throw new Error("Gagal memuat file");
+        return response.text();
+      })
+      .then(code => {
+        document.getElementById('codeDisplay').textContent = code;
+      })
+      .catch(err => {
+        document.getElementById('codeDisplay').textContent = "Kode belum tersedia. Pastikan file HTML sudah diunggah ke folder apps.";
+      });
+
+    function copyAppCode() {
+      const codeText = document.getElementById('codeDisplay').textContent;
+      navigator.clipboard.writeText(codeText).then(() => {
+        alert("Kode HTML berhasil disalin! Silakan tempel (Paste) di Notepad atau editor Anda.");
+      });
+    }
+  </script>
+
+</body>
+</html>

@@ -4,7 +4,7 @@ title: "Atlas Sejarah Kekaisaran Romawi 3D Interaktif (27 SM – 476 M)"
 date: 2026-12-22
 category: "Sejarah & IPS"
 app_file: "atlas-romawi-3d.html"
-thumbnail: "thumb-romawi.jpg"
+thumbnail: "thumb-romawi.png"
 summary: "Media pembelajaran interaktif 3D yang memetakan 7 fase sejarah Kekaisaran Romawi dari masa awal Pax Romana hingga keruntuhannya, lengkap dengan narasi dan kuis 3D."
 ---
 

@@ -6,11 +6,43 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ site.title }}</title>
+  <!-- FAVICON -->
+  <link rel="icon" type="image/png" href="{{ site.baseurl }}/images/favicon.png">
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; max-width: 960px; margin: auto; padding: 20px; background: #f8fafc; color: #1e293b; }
-    header { background: #1e3a8a; color: white; padding: 32px 24px; border-radius: 12px; margin-bottom: 24px; }
-    header h1 { margin: 0 0 8px 0; font-size: 28px; }
-    header p { margin: 0; color: #dbeafe; font-size: 16px; }
+    
+    /* BANNER & LOGO HEADER */
+    header { 
+      background: linear-gradient(rgba(15, 23, 42, 0.78), rgba(30, 58, 138, 0.85)), url('{{ site.baseurl }}/images/banner.jpg');
+      background-size: cover;
+      background-position: center;
+      color: white; 
+      padding: 40px 28px; 
+      border-radius: 14px; 
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    .site-logo {
+      width: 76px;
+      height: 76px;
+      border-radius: 16px;
+      object-fit: cover;
+      background: white;
+      padding: 4px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+      flex-shrink: 0;
+    }
+    header h1 { margin: 0 0 8px 0; font-size: 28px; letter-spacing: -0.5px; }
+    header p { margin: 0; color: #e2e8f0; font-size: 15px; line-height: 1.5; }
+
+    /* RESPONSIF UNTUK HP */
+    @media (max-width: 600px) {
+      header { flex-direction: column; text-align: center; padding: 28px 20px; }
+    }
+
     .search-box { width: 100%; padding: 12px 16px; font-size: 15px; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 16px; box-sizing: border-box; }
     .filter-group { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
     .filter-btn { padding: 8px 16px; border: 1px solid #cbd5e1; background: white; color: #334155; border-radius: 20px; cursor: pointer; font-size: 13px; font-weight: 600; transition: all 0.2s; }
@@ -31,13 +63,15 @@
 <body>
 
   <header>
-    <h1>{{ site.title }}</h1>
-    <p>Kumpulan aplikasi pendidikan siap pakai berbasis HTML, materi ajar, dan tutorial untuk guru.</p>
+    <img class="site-logo" src="{{ site.baseurl }}/images/logo.png" alt="Logo {{ site.title }}" onerror="this.style.display='none'">
+    <div>
+      <h1>{{ site.title }}</h1>
+      <p>Kumpulan aplikasi pendidikan siap pakai berbasis HTML, materi ajar interaktif, dan tutorial pengembangan media untuk guru.</p>
+    </div>
   </header>
 
-  <input type="text" id="searchInput" class="search-box" onkeyup="applyFilters()" placeholder="Cari aplikasi atau materi ajar (misal: romawi, islam, kuis)...">
+  <input type="text" id="searchInput" class="search-box" onkeyup="applyFilters()" placeholder="Cari aplikasi atau materi ajar (misal: banten, romawi, islam, kuis)...">
 
-  <!-- TOMBOL FILTER KATEGORI OTOMATIS -->
   <div class="filter-group" id="categoryFilters">
     <button class="filter-btn active" onclick="selectCategory('all', this)">Semua Materi</button>
     {% assign categories = site.posts | map: "category" | uniq %}
